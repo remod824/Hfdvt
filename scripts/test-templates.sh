@@ -11,6 +11,7 @@ case "$1 $2" in
   "create vite@latest") mkdir -p "$3" ;;
   "init -y") printf '{"name":"test"}\n' > package.json ;;
   "install express") : ;;
+  "install --prefix") test -d "$3" ;;
   "pkg set") : ;;
   *) echo "unexpected npm invocation: $*" >&2; exit 90 ;;
 esac
