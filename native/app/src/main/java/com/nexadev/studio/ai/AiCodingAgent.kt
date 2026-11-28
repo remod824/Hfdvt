@@ -57,7 +57,7 @@ class AiCodingAgent(
 
     /** Applies a reviewed proposal and resumes the same model conversation. */
     @Synchronized
-    fun approveAndContinue(proposalId: String): TurnResult {
+    fun approveAndContinue(proposalId: String, onText: (String) -> Unit = {}): TurnResult {
         val proposal = pending[proposalId] ?: return TurnResult.Failed("No pending proposal with this ID")
         val callId = pendingCallIds[proposalId] ?: return TurnResult.Failed("Approval context is unavailable")
         val active = conversation ?: return TurnResult.Failed("Conversation is no longer available")
@@ -66,12 +66,12 @@ class AiCodingAgent(
         pending.remove(proposalId)
         pendingCallIds.remove(proposalId)
         active.messages.put(toolMessage(callId, "Approved and applied. Change id: $applied"))
-        return runLoop(active, {})
+        return runLoop(active, onText)
     }
 
     /** Rejects a proposal and lets the model continue without writing the file. */
     @Synchronized
-    fun rejectAndContinue(proposalId: String): TurnResult {
+    fun rejectAndContinue(proposalId: String, onText: (String) -> Unit = {}): TurnResult {
         if (pending.remove(proposalId) == null) return TurnResult.Failed("No pending proposal with this ID")
         val callId = pendingCallIds.remove(proposalId)
             ?: return TurnResult.Failed("Approval context is unavailable")
