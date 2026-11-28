@@ -130,5 +130,5 @@ sample_test.write_text(test_text)
 
 session_text = session.read_text().replace("agent=echo", "agent=not-configured").replace("&& agent=claude", "&& agent=claude")
 session.write_text(session_text)
-print("NexaDev application ID, label, adaptive launcher icon and NexaDev AI extension applied.")
+print("NexaDev branding, AI sample pack, project-template sample pack and updated acceptance tests applied.")
 PY
