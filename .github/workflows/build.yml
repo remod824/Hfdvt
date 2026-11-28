@@ -74,7 +74,7 @@ jobs:
           import json
           import subprocess
           from pathlib import Path
-          app = Path("services/mobile/app/src/main")
+          app = Path("services/mobile/app/src/main").resolve()
           package = json.loads((app / "assets/extension-samples/nexadev.nexadev-agent/package.json").read_text())
           assert package["name"] == "nexadev-agent", package["name"]
           assert package["displayName"] == "NexaDev AI", package["displayName"]
