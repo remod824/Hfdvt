@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -euxo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 API="$ROOT/extensions/nexadev.api-workbench/bin/request.sh"
 HISTORY="$ROOT/extensions/nexadev.api-workbench/bin/history.sh"
