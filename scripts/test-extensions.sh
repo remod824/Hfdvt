@@ -17,13 +17,13 @@ assert [steps[i]["id"] for i in range(5)] == ["method", "url", "headers", "query
 assert "command" not in steps[4]
 run=steps[5]
 assert run["type"] == "sandboxExec"
-assert run["command"][-1] == "\${input:query}"
-assert run["command"][-2] == "\${input:body}"
+assert run["command"][-1] == "${input:query}"
+assert run["command"][-2] == "${input:body}"
 PYMANIFEST
 mkdir -p "$TMP/fakebin" "$TMP/home"
 cat > "$TMP/fakebin/curl" <<'SH'
 #!/bin/sh
-[ "\${FAKE_CURL_FAIL:-0}" = 1 ] && exit 7
+[ "${FAKE_CURL_FAIL:-0}" = 1 ] && exit 7
 headers=
 body=
 printf '%s\n' "$@" > "$FAKE_ARGS"
