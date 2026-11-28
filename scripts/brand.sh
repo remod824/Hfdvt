@@ -49,6 +49,28 @@ for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
     if not p.exists():
         raise SystemExit(f"Missing expected adaptive icon resource: {p}")
     p.write_text(adaptive)
+# Add a Go toolchain preset so the Go project template has a supported environment.
+images = APP / "src/main/java/dev/easyide/app/data/SandboxImages.kt"
+images_text = images.read_text()
+python_preset = '''        SandboxImage(
+            id = "ubuntu-24.04-python",
+            label = "Ubuntu + Python",
+            description = "Python 3 with pip and venv, plus git.",
+            rootfsByAbi = UBUNTU_2404,
+            setupCommands = setupFor("python3", "python3-pip", "python3-venv"),
+        ),
+'''
+go_preset = python_preset + '''        SandboxImage(
+            id = "ubuntu-24.04-go",
+            label = "Ubuntu + Go",
+            description = "Go toolchain with git for Go projects.",
+            rootfsByAbi = UBUNTU_2404,
+            setupCommands = setupFor("golang-go"),
+        ),
+'''
+if python_preset not in images_text:
+    raise SystemExit("Could not locate Python environment preset; refusing unsafe Go preset patch.")
+images.write_text(images_text.replace(python_preset, go_preset, 1))
 # Install the upstream agent sample as a first-class, clearly branded NexaDev extension.
 # It remains provider-neutral: the user must install/configure an actual CLI or command.
 from shutil import copytree
