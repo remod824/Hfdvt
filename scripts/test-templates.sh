@@ -17,9 +17,9 @@ esac
 SH
 cat > "$TMP/fakebin/npx" <<'SH'
 #!/bin/sh
-case "$2 $3" in
-  "create-next-app@latest") mkdir -p "$4" ;;
-  "@nestjs/cli new") mkdir -p "$4" ;;
+case "$2" in
+  "create-next-app@latest") mkdir -p "$3" ;;
+  "@nestjs/cli") [ "$3" = "new" ] && mkdir -p "$4" ;;
   *) echo "unexpected npx invocation: $*" >&2; exit 91 ;;
 esac
 SH
