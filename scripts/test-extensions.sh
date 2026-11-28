@@ -54,8 +54,8 @@ grep -q 'HTTP_STATUS=200' "$TMP/response"
 if grep -q -- '--location' "$TMP/fake-args"; then echo "HTTP client follows redirects and may forward custom credentials" >&2; exit 1; fi
 grep -q 'Content-Type: application/json' "$TMP/response"
 grep -q 'Set-Cookie: \[REDACTED\]' "$TMP/response"
-grep -q 'Authorization: [REDACTED]' "$TMP/response"
-grep -q 'X-API-Token: [REDACTED]' "$TMP/response"
+grep -Fq 'Authorization: [REDACTED]' "$TMP/response"
+grep -Fq 'X-API-Token: [REDACTED]' "$TMP/response"
 grep -q '"ok": true' "$TMP/response"
 [ "$(wc -l < "$TMP/captured-headers")" -eq 2 ] || { echo "multiple request headers were not passed" >&2; exit 1; }
 [ "$(wc -l < "$TMP/captured-query")" -eq 2 ] || { echo "query parameters were not passed" >&2; exit 1; }
