@@ -1,0 +1,29 @@
+#!/bin/sh
+# One-shot HTTP client. Does not persist request headers, tokens or response bodies.
+set -eu
+method=${1:-GET}
+url=${2:-}
+header=${3:-}
+body=${4:-}
+case "$method" in GET|POST|PUT|PATCH|DELETE|HEAD) ;; *) echo "Unsupported HTTP method" >&2; exit 2 ;; esac
+case "$url" in http://*|https://*) ;; *) echo "URL must start with http:// or https://" >&2; exit 2 ;; esac
+case "$url$header" in *"
+"*|*"
+"*) echo "Newlines are not allowed in URL or header" >&2; exit 2 ;; esac
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+set -- --silent --show-error --location --max-time 60 --request "$method" --dump-header "$tmp/headers" --output "$tmp/body" --write-out 'HTTP_STATUS=%{http_code}\nTOTAL_TIME_SECONDS=%{time_total}\n' "$url"
+if [ -n "$header" ]; then set -- "$@" --header "$header"; fi
+if [ -n "$body" ] && [ "$method" != GET ] && [ "$method" != HEAD ]; then set -- "$@" --data-binary "$body"; fi
+if ! curl "$@" > "$tmp/meta"; then
+  code=$?
+  echo "Request failed (curl exit $code). Check URL, network and TLS settings." >&2
+  exit "$code"
+fi
+echo "=== RESPONSE ==="
+cat "$tmp/meta"
+echo "=== HEADERS ==="
+sed -E 's/^([Ss]et-[Cc]ookie:).*/\1 [REDACTED]/' "$tmp/headers"
+echo "=== BODY (first 200 KB) ==="
+head -c 204800 "$tmp/body"
+printf '\n'
