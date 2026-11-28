@@ -187,7 +187,7 @@ if preview_test_destination.exists():
 preview_test_destination.write_text(preview_test_source.read_text())
 
 # Permit cleartext HTTP only for the loopback host used by local previews.
-xml_dir = RES / "xml"
+xml_dir = res / "xml"
 xml_dir.mkdir(parents=True, exist_ok=True)
 (xml_dir / "nexadev_network_security.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
