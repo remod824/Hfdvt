@@ -12,7 +12,8 @@ automated tests, and device-level verification exist.
 - [x] Git UI and local repository operations
 - [x] Language-server client, diagnostics and language packs
 - [x] Declarative extension packs, themes and appearance settings
-- [ ] Git network sync is not sufficiently device-tested; merge editor and credential helper absent
+- [x] Git network operations include clone, fetch, pull and push; host tokens are encrypted with Android Keystore and passed only to the git process environment. GitHub personal access tokens work as host credentials.
+- [ ] GitHub OAuth/device flow, merge-conflict editor and end-to-end auth recovery remain unimplemented or unverified.
 - [ ] VS Code extensions that execute code are not supported (Node extension host not built)
 - [ ] Upstream includes a sample agent extension that invokes `claude -p` when installed; it is not a production-ready integrated agent and otherwise falls back to echo
 - [ ] No debugger or notebook support in upstream
@@ -27,8 +28,8 @@ automated tests, and device-level verification exist.
 
 
 ### 1. Runtime and project creation
-- [ ] First-run Ubuntu setup with progress, retry, integrity checks and recovery
 - [x] Upstream has Ubuntu + Node.js/npm and Ubuntu + Python/pip presets; NexaDev adds a dedicated Ubuntu + Go preset.
+- [ ] First-run bootstrap progress, retry, integrity checks, recovery, upgrade controls and arm64 device verification.
 - [ ] Version display, explicit upgrade controls, combined toolchain presets and device verification
 - [x] Template launchers implemented for HTML/CSS/JS, React/Vite, Vue/Vite, Svelte/Vite, Next.js, Express, NestJS and Go (opt-in extension; real framework installs and device checks remain open).
 - [x] Initial API Workbench extension: HTTP methods, URL, one optional header/body, status, response headers, elapsed time and bounded response body; secrets are not persisted.
@@ -63,10 +64,11 @@ automated tests, and device-level verification exist.
 - [ ] Import/export collections and repeatable request tests
 
 ### 5. Git and collaboration
-- [ ] GitHub sign-in using a supported OAuth flow; no embedded client secret
-- [ ] Clone, fetch, pull, push, branch and conflict handling
-- [ ] Credential storage via Android Keystore-backed storage
-- [ ] Tests for auth expiry, rejected push, merge conflict and offline recovery
+- [x] Upstream Git remote clone, fetch, pull and push operations
+- [x] Host token storage encrypted with Android Keystore; tokens are passed to one git process through its environment, not written to remote URLs or .git/config
+- [ ] GitHub OAuth/device flow; current authentication uses a user-supplied personal access token
+- [ ] Merge-conflict editor and recovery workflow
+- [ ] Device tests for auth expiry, rejected push, merge conflict and offline recovery
 
 ### 6. Deploy and package
 - [ ] User-approved deployment integrations for Vercel and Cloudflare Pages
