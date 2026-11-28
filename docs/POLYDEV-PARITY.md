@@ -43,14 +43,17 @@ automated tests, and device-level verification exist.
 - [ ] Template smoke tests: real dependency install, build, launch and reopen on arm64 Android
 
 ### 2. AI coding agent
-- [x] Android Keystore-backed provider credential vault and provider-neutral OpenAI-compatible model discovery/chat transport (native service layer; settings UI and agent wiring remain open)
-- [ ] Provider settings UI, model selection, connection diagnostics and secure API-key lifecycle integration
+- [x] Android Keystore-backed provider vault with add/select/delete UI, OpenAI-compatible model discovery and model selection
+- [x] AI chat panel wired into the active Android workspace; provider/model changes reset stale agent context
+- [x] Streaming response transport with regression tests for SSE content deltas (device/provider compatibility still needs verification)
 - [x] Native workspace-scoped file search/read and bounded text-file proposals; symlink/path traversal checks and size limits
-- [x] Native staged file-write approval, conflict detection, discard and guarded in-memory undo (not yet wired to agent UI)
-- [ ] Project indexing, patch/move tools, command/test execution and agent tool orchestration
+- [x] Staged file-write review UI with explicit apply/reject and conflict detection
+- [x] Fixed, project-detected test tasks with confirmation, bounded output and a two-minute timeout; PRoot is not a security boundary
+- [ ] Project indexing, patch/move tools, persistent checkpoints and multi-file review
 - [ ] Plan preview and user approval before destructive or network actions; multi-file approval UI
 - [ ] Production unified-diff review, per-file accept/reject and persistent checkpoints/undo
-- [ ] Context limits, cancellation, timeouts, streaming and token/cost display
+- [x] Bounded conversation/tool payloads, network timeouts and streamed response text
+- [ ] Request cancellation, token/cost display, persistent conversation history and on-device verification
 - [ ] Regression tests for path traversal, secrets in logs and failed partial edits
 
 ### 3. Web preview and dev-server manager
