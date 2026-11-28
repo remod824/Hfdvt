@@ -18,6 +18,7 @@ body=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --dump-header) headers=$2; shift 2 ;;
+    --config) grep '^header = ' "$2" >> "$FAKE_CAPTURE"; grep '^url-query = ' "$2" >> "$FAKE_QUERY"; shift 2 ;;
     --header) printf '%s\n' "$2" >> "$FAKE_CAPTURE"; shift 2 ;;
     --url-query) printf '%s\n' "$2" >> "$FAKE_QUERY"; shift 2 ;;
     --output) body=$2; shift 2 ;;
