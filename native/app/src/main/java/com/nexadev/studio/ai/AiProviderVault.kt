@@ -7,6 +7,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.URI
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -79,9 +81,12 @@ class AiProviderVault(context: Context) {
         val encrypted = cipher.iv + cipher.doFinal(json.toString().encodeToByteArray())
         val temp = File(file.parentFile, "${file.name}.tmp")
         temp.writeBytes(encrypted)
-        if (!temp.renameTo(file)) {
+        try {
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: Exception) {
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
             temp.delete()
-            error("Could not atomically save AI provider credentials")
         }
     }
 
