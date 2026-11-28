@@ -166,6 +166,50 @@ sample_test.write_text(test_text)
 
 session_text = session.read_text().replace("agent=echo", "agent=not-configured").replace("&& agent=claude", "&& agent=claude")
 session.write_text(session_text)
+# Package the embedded localhost WebView preview panel.
+preview_source = Path("native/app/src/main/java/com/nexadev/studio/preview/PreviewPanel.kt")
+preview_target = APP / "src/main/java/com/nexadev/studio/preview"
+if not preview_source.is_file():
+    raise SystemExit(f"Missing native preview panel source: {preview_source}")
+preview_target.mkdir(parents=True, exist_ok=True)
+preview_destination = preview_target / "PreviewPanel.kt"
+if preview_destination.exists():
+    raise SystemExit(f"Refusing to overwrite native preview panel: {preview_destination}")
+preview_destination.write_text(preview_source.read_text())
+preview_test_source = Path("native/app/src/test/java/com/nexadev/studio/preview/PreviewPanelTest.kt")
+preview_test_target = APP / "src/test/java/com/nexadev/studio/preview"
+if not preview_test_source.is_file():
+    raise SystemExit(f"Missing native preview panel tests: {preview_test_source}")
+preview_test_target.mkdir(parents=True, exist_ok=True)
+preview_test_destination = preview_test_target / "PreviewPanelTest.kt"
+if preview_test_destination.exists():
+    raise SystemExit(f"Refusing to overwrite preview tests: {preview_test_destination}")
+preview_test_destination.write_text(preview_test_source.read_text())
+
+# Permit cleartext HTTP only for the loopback host used by local previews.
+xml_dir = RES / "xml"
+xml_dir.mkdir(parents=True, exist_ok=True)
+(xml_dir / "nexadev_network_security.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>
+''')
+manifest = APP / "src/main/AndroidManifest.xml"
+manifest_text = manifest.read_text()
+if "android:networkSecurityConfig=" not in manifest_text:
+    needle = '        android:allowBackup="false"'
+    if needle not in manifest_text:
+        raise SystemExit("Could not locate application manifest attributes for local preview network policy.")
+    manifest_text = manifest_text.replace(
+        needle,
+        needle + '\n        android:networkSecurityConfig="@xml/nexadev_network_security"',
+        1,
+    )
+manifest.write_text(manifest_text)
+
 # Add the native AI provider layer: encrypted credentials and OpenAI-compatible transport.
 ai_source = Path("native/app/src/main/java/com/nexadev/studio/ai")
 ai_target = APP / "src/main/java/com/nexadev/studio/ai"
@@ -207,6 +251,9 @@ screen_text = workspace_screen.read_text()
 for import_line in (
     "import com.nexadev.studio.ai.AiChatPanel",
     "import com.nexadev.studio.ai.AiProviderVault",
+    "import com.nexadev.studio.preview.PreviewPanel",
+    "import androidx.compose.foundation.layout.Arrangement",
+    "import androidx.compose.foundation.layout.Row",
     "import dev.easyide.sandbox.LinuxEnvironment",
     "import java.io.File",
     "import androidx.compose.material3.FloatingActionButton",
@@ -231,13 +278,16 @@ if "var aiChatOpen by rememberSaveable" not in screen_text:
     marker = "    var presetsOpen by remember { mutableStateOf(false) }"
     if marker not in screen_text:
         raise SystemExit("Could not locate WorkspaceScreen overlay state.")
-    screen_text = screen_text.replace(marker, marker + "\n    var aiChatOpen by rememberSaveable { mutableStateOf(false) }", 1)
+    screen_text = screen_text.replace(marker, marker + "\n    var aiChatOpen by rememberSaveable { mutableStateOf(false) }\n    var previewOpen by rememberSaveable { mutableStateOf(false) }", 1)
 if "AiChatPanel(" not in screen_text:
     marker = "        SnackbarHost(\n            hostState = snackbarHostState,"
-    overlay = """        FloatingActionButton(
-            onClick = { aiChatOpen = true },
+    overlay = """        Row(
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        ) { Text("AI") }
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            FloatingActionButton(onClick = { aiChatOpen = true }) { Text("AI") }
+            FloatingActionButton(onClick = { previewOpen = true }) { Text("Web") }
+        }
         if (aiChatOpen) {
             AiChatPanel(
                 vault = aiProviderVault,
@@ -246,6 +296,9 @@ if "AiChatPanel(" not in screen_text:
                 linux = aiLinuxEnvironment,
                 onDismiss = { aiChatOpen = false },
             )
+        }
+        if (previewOpen) {
+            PreviewPanel(onDismiss = { previewOpen = false })
         }
 
 """

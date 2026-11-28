@@ -38,7 +38,8 @@ automated tests, and device-level verification exist.
 - [x] NexaDev Skills Manager: project/user-scoped Markdown Skill create/list/validate/remove, validated ZIP import/export, explicit content snapshots and confirmed rollback; registry browsing, per-agent grants and device-level validation remain open.
 - [x] Initial MCP configuration registry: project-local `.mcp.json` list/add/validate/remove, JSON-array argument validation, atomic writes, 0600 permissions and explicit removal confirmation. This manages config only; it is not an MCP client/runtime.
 - [ ] Framework install/build/launch/reopen smoke tests on arm64 Android; error recovery and offline handling
-- [ ] Preview manager: embedded WebView, hot reload UI, port verification, process-tree cleanup and lifecycle/device tests
+- [x] Embedded localhost-only WebView preview with manual reload, external top-level navigation blocked, file/content access disabled and cleartext HTTP allowed only for localhost.
+- [ ] Preview manager: automatic port discovery, viewport controls, error console, hot reload controls, Android lifecycle cleanup and device tests
 - [x] Isolated smoke tests for all eight template launchers and safe AI-config scaffold creation (mocked package managers; not real dependency installs)
 - [ ] Template smoke tests: real dependency install, build, launch and reopen on arm64 Android
 

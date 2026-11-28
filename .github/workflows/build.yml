@@ -93,6 +93,9 @@ jobs:
               )
               reply = json.loads(result.stdout)
               assert reply.get("state") == "error" and "No AI provider is configured" in reply["text"]
+          preview = (app / "src/main/java/com/nexadev/studio/preview/PreviewPanel.kt").read_text()
+          assert "WebView" in preview and "localhost" in preview and "allowFileAccess = false" in preview
+          assert "android:networkSecurityConfig" in Path("services/mobile/app/src/main/AndroidManifest.xml").read_text()
           strings = (app / "res/values/strings.xml").read_text()
           assert 'name="app_name">NexaDev Studio</string>' in strings
           gradle = Path("services/mobile/app/build.gradle.kts").read_text()

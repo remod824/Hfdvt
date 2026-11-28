@@ -21,7 +21,8 @@ boundary.
   JSON import/export and repeatable status/body assertions. Runtime credentials and payloads
   are supplied only when a request runs and are not stored in collections.
 - Preview process manager with listener verification, port-collision checks, process-group
-  cleanup and PID-reuse protection.
+  cleanup and PID-reuse protection, plus an embedded localhost-only WebView preview with
+  manual reload and external top-level navigation blocked.
 - Vercel and Cloudflare Pages deployment commands with exact typed confirmation and
   workspace-bounded output directories.
 - NexaDev Skills Manager for project/user-scoped Markdown Skills, validated ZIP import/export, version snapshots and confirmation-gated rollback.
