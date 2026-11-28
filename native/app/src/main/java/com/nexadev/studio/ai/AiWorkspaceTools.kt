@@ -85,13 +85,21 @@ class AiWorkspaceTools(workspace: File) {
 
     /** Applies only the exact staged bytes, and only if the source has not changed since review. */
     fun approve(changeId: String): String {
-        val change = staged.remove(changeId) ?: error("Change is missing or already handled")
-        val current = if (change.file.exists()) change.file.readBytes() else null
+        val change = staged[changeId] ?: error("Change is missing or already handled")
+        val current = if (change.file.exists()) {
+            require(change.file.isFile && change.file.length() <= MAX_FILE_BYTES) { "Target changed into an unsupported file" }
+            change.file.readBytes()
+        } else null
         require(current?.let(::sha256) == change.beforeHash) { "File changed after review; create a new proposal" }
-        change.file.parentFile?.mkdirs()
-        val parent = change.file.parentFile?.canonicalFile ?: error("Invalid target parent")
-        require(isInside(parent)) { "Target parent escaped workspace" }
+        val parent = change.file.parentFile ?: error("Invalid target parent")
+        parent.mkdirs()
+        val canonicalParent = parent.canonicalFile
+        require(isInside(canonicalParent)) { "Target parent escaped workspace" }
+        require(!Files.isSymbolicLink(parent.toPath()) && !Files.isSymbolicLink(change.file.toPath())) {
+            "Symbolic links are not writable through AI tools"
+        }
         atomicWrite(change.file, change.after)
+        staged.remove(changeId)
         val appliedId = UUID.randomUUID().toString()
         undo[appliedId] = AppliedChange(change.file, change.before, sha256(change.after))
         return appliedId
@@ -119,7 +127,11 @@ class AiWorkspaceTools(workspace: File) {
         require(path.isNotBlank() && path.length <= 1024 && path.none { it.isISOControl() })
         val normalized = path.replace('\\', '/')
         require(!normalized.startsWith('/') && !Regex("^[A-Za-z]:").containsMatchIn(normalized))
-        require(normalized.split('/').none { it == ".." || it.isBlank() })
+        val segments = normalized.split('/')
+        require(segments.none { it == ".." || it.isBlank() })
+        require(segments.none { it.lowercase() in BLOCKED_DIRS }) {
+            "Private or generated directories are not available to AI tools"
+        }
         val candidate = File(root, normalized)
         val canonical = candidate.canonicalFile
         require(canonical.path.startsWith(root.path + File.separator)) { "Path escaped workspace" }
@@ -135,9 +147,9 @@ class AiWorkspaceTools(workspace: File) {
     private fun isSensitive(name: String): Boolean {
         val lower = name.lowercase()
         return lower.startsWith(".env") || lower in SENSITIVE_NAMES ||
+            lower.contains("secret") || lower.contains("credential") || lower.contains("token") ||
             lower.endsWith(".pem") || lower.endsWith(".p12") || lower.endsWith(".pfx") ||
-            lower.endsWith(".jks") || lower.endsWith(".keystore") ||
-            lower.endsWith(".key") || lower.endsWith(".secret")
+            lower.endsWith(".jks") || lower.endsWith(".keystore") || lower.endsWith(".key")
     }
 
     private fun isInside(file: File): Boolean =
@@ -176,7 +188,9 @@ class AiWorkspaceTools(workspace: File) {
         const val MAX_LINE_CHARS = 1000
         const val MAX_DIFF_CHARS = 64 * 1024
         val IGNORED_DIRS = setOf(".git", ".ssh", ".npm", ".gradle", "node_modules", "build", ".idea")
+        val BLOCKED_DIRS = IGNORED_DIRS + setOf(".aws", ".azure", ".config", ".docker", ".gnupg")
         val SENSITIVE_NAMES = setOf("id_rsa", "id_ed25519", "credentials", "credentials.json",
-            "secrets.json", "local.properties", ".npmrc", ".pypirc", "gradle.properties")
+            "secrets.json", "local.properties", ".npmrc", ".pypirc", "gradle.properties",
+            ".netrc", ".git-credentials", "known_hosts")
     }
 }
