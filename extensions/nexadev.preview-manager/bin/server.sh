@@ -31,7 +31,11 @@ stop_group() {
   fi
   i=0
   while [ "$i" -lt 5 ]; do
-    kill -0 "$pid" 2>/dev/null || return 0
+    if [ "$group" = 1 ]; then
+      kill -0 "-$pid" 2>/dev/null || return 0
+    else
+      kill -0 "$pid" 2>/dev/null || return 0
+    fi
     sleep 1
     i=$((i + 1))
   done
