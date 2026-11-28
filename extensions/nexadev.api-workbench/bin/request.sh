@@ -1,11 +1,11 @@
 #!/bin/sh
 # One-shot HTTP client. Never persist request headers, query values or bodies.
 set -eu
-method=\${1:-GET}
-url=\${2:-}
-headers=\${3:-}
-body=\${4:-}
-query=\${5:-}
+method=${1:-GET}
+url=${2:-}
+headers=${3:-}
+body=${4:-}
+query=${5:-}
 case "$method" in GET|POST|PUT|PATCH|DELETE|HEAD) ;; *) echo "Unsupported HTTP method" >&2; exit 2 ;; esac
 case "$url" in http://*|https://*) ;; *) echo "URL must start with http:// or https://" >&2; exit 2 ;; esac
 if printf '%s' "$url" | LC_ALL=C grep '[[:cntrl:]]' >/dev/null 2>&1; then
@@ -26,7 +26,7 @@ escape_config() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
 while IFS= read -r line || [ -n "$line" ]; do
   [ -n "$line" ] || continue
   case "$line" in *:*) ;; *) echo "Each header must use Name: value format" >&2; exit 2 ;; esac
-  name=\${line%%:*}
+  name=${line%%:*}
   case "$name" in ''|*[!A-Za-z0-9-]*) echo "Invalid HTTP header name" >&2; exit 2 ;; esac
   printf 'header = "%s"\n' "$(escape_config "$line")" >> "$config"
 done <<EOF
@@ -35,7 +35,7 @@ EOF
 while IFS= read -r line || [ -n "$line" ]; do
   [ -n "$line" ] || continue
   case "$line" in *=*) ;; *) echo "Query parameters must use name=value, one per line" >&2; exit 2 ;; esac
-  qname=\${line%%=*}
+  qname=${line%%=*}
   [ -n "$qname" ] || { echo "Query parameter name cannot be empty" >&2; exit 2; }
   case "$qname" in *[!A-Za-z0-9_.~-]*) echo "Invalid query parameter name" >&2; exit 2 ;; esac
   printf 'url-query = "%s"\n' "$(escape_config "$line")" >> "$config"
@@ -53,12 +53,12 @@ else
   echo "Request failed (curl exit $code). Check URL, network and TLS settings." >&2
   exit "$code"
 fi
-mkdir -p "\${HOME:-/tmp}/.nexadev"
+mkdir -p "${HOME:-/tmp}/.nexadev"
 # Keep only method, query-free URL, status and duration; never save headers/body/query values.
 safe_url=$(printf '%s' "$url" | sed 's/[?#].*$//')
 status=$(sed -n 's/^HTTP_STATUS=//p' "$tmp/meta" | tail -n 1)
 elapsed=$(sed -n 's/^TOTAL_TIME_SECONDS=//p' "$tmp/meta" | tail -n 1)
-printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$method" "$safe_url" "$status" "$elapsed" >> "\${HOME:-/tmp}/.nexadev/api-history.tsv"
+printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$method" "$safe_url" "$status" "$elapsed" >> "${HOME:-/tmp}/.nexadev/api-history.tsv"
 echo "=== RESPONSE ==="
 cat "$tmp/meta"
 echo "=== HEADERS ==="
