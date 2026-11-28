@@ -18,7 +18,13 @@ case "$action" in
       exit 3
     fi
     rm -f "$pidfile"
-    nohup sh -c "$command" >"$logfile" 2>&1 </dev/null &
+    if command -v setsid >/dev/null 2>&1; then
+      nohup setsid sh -c "$command" >"$logfile" 2>&1 </dev/null &
+      printf '1\n' > "$base/$port.group"
+    else
+      nohup sh -c "$command" >"$logfile" 2>&1 </dev/null &
+      printf '0\n' > "$base/$port.group"
+    fi
     pid=$!
     printf '%s\n' "$pid" > "$pidfile"
     sleep 2
@@ -52,9 +58,15 @@ case "$action" in
     pidfile="$base/$port.pid"
     [ -f "$pidfile" ] || { echo "No managed server for port $port"; exit 0; }
     pid=$(cat "$pidfile")
-    if kill -0 "$pid" 2>/dev/null; then kill "$pid"; fi
-    rm -f "$pidfile"
-    echo "Stop signal sent to PID $pid for port $port."
+    if kill -0 "$pid" 2>/dev/null; then
+      if [ -f "$base/$port.group" ] && [ "$(cat "$base/$port.group")" = 1 ]; then
+        kill -TERM "-$pid" 2>/dev/null || kill -TERM "$pid"
+      else
+        kill -TERM "$pid"
+      fi
+    fi
+    rm -f "$pidfile" "$base/$port.group"
+    echo "Stop signal sent to managed process $pid for port $port."
     ;;
   logs)
     valid_port "$port" || { echo "Invalid port" >&2; exit 2; }
