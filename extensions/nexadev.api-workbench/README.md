@@ -11,4 +11,6 @@ An opt-in HTTP client that runs inside the active project environment.
 - Local history stores only timestamp, method, query-free URL, status and elapsed time under `~/.nexadev/api-history.tsv`; commands are available to show and clear it.
 - Request history is local to the Linux environment, not encrypted or synced. Do not treat PRoot as a security boundary.
 - Requires curl with `--url-query` support (Ubuntu 24.04 provides it) and outbound network access.
-- Not implemented yet: saved request collections, import/export, encrypted environment profiles, repeatable test suites, and real-device validation.
+- Saved request collections support JSON import/export and repeatable status/body assertions. Headers, query values and request bodies are entered at run time and are never saved in collection files.
+- Collection import rejects duplicate names, unsupported formats and oversized files; stored definitions use mode 0600. Collections are local to the Linux home directory, not encrypted or synced.
+- Not implemented yet: encrypted environment profiles and real-device validation.

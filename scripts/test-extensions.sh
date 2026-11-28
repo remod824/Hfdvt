@@ -3,11 +3,14 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 API="$ROOT/extensions/nexadev.api-workbench/bin/request.sh"
 HISTORY="$ROOT/extensions/nexadev.api-workbench/bin/history.sh"
+COLLECTIONS="$ROOT/extensions/nexadev.api-workbench/bin/collections.sh"
 PREVIEW="$ROOT/extensions/nexadev.preview-manager/bin/server.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 sh -n "$API"
 sh -n "$HISTORY"
+sh -n "$COLLECTIONS"
+python3 -m py_compile "$ROOT/extensions/nexadev.api-workbench/bin/api_collections.py"
 sh -n "$PREVIEW"
 python3 - "$ROOT/extensions/nexadev.api-workbench/package.json" <<'PYMANIFEST'
 import json, sys
@@ -90,4 +93,25 @@ sh "$PREVIEW" stop 18765 >/dev/null
 i=0
 while curl --fail --silent http://127.0.0.1:18765/ >/dev/null 2>&1 && [ "$i" -lt 8 ]; do sleep 1; i=$((i + 1)); done
 if curl --fail --silent http://127.0.0.1:18765/ >/dev/null 2>&1; then echo "preview server still responds after stop" >&2; exit 1; fi
-echo "API request/history/query and preview-manager smoke tests passed."
+
+# Saved API request collections store only URL/method/assertions; secrets and payloads are runtime inputs.
+sh "$COLLECTIONS" save health GET https://example.com/health 200 ok > "$TMP/collection-save"
+sh "$COLLECTIONS" list | grep -q 'health: GET https://example.com/health'
+if sh "$COLLECTIONS" save auth GET 'https://example.com/?token=plaintext' 200 '' >/dev/null 2>&1; then
+  echo "collection persisted URL query values" >&2
+  exit 1
+fi
+sh "$COLLECTIONS" export "$TMP/collection.json" >/dev/null
+mkdir -p "$TMP/other-home"
+HOME="$TMP/other-home" sh "$COLLECTIONS" import "$TMP/collection.json" >/dev/null
+HOME="$TMP/other-home" sh "$COLLECTIONS" list | grep -q '^health:'
+if HOME="$TMP/other-home" sh "$COLLECTIONS" import "$TMP/collection.json" >/dev/null 2>&1; then
+  echo "duplicate collection import was accepted" >&2
+  exit 1
+fi
+if sh "$COLLECTIONS" delete health WRONG >/dev/null 2>&1; then
+  echo "collection delete accepted missing confirmation" >&2
+  exit 1
+fi
+
+echo "API request/history/collections/query and preview-manager smoke tests passed."

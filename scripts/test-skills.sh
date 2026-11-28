@@ -36,8 +36,6 @@ sh "$SKILLS" create user shared-rules "Shared user-level workflow instructions."
 test -f "$HOME/.claude/skills/shared-rules/SKILL.md"
 sh "$SKILLS" validate > "$TMP/validate-both"
 grep -q 'Validated 2 Skill' "$TMP/validate-both"
-test ! -e .claude/skills/review-pr
-test ! -e "$HOME/.claude/skills/shared-rules"
 
 # Safe archive import/export and explicit snapshot/rollback.
 sh "$SKILLS" snapshot project review-pr > "$TMP/snapshot"

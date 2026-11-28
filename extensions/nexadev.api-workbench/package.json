@@ -3,7 +3,7 @@
   "publisher": "nexadev",
   "version": "0.1.0",
   "displayName": "NexaDev API Workbench",
-  "description": "HTTP client with query parameters, multi-header requests, formatted JSON and privacy-preserving history.",
+  "description": "HTTP client with saved request collections, repeatable response assertions, query/header/body privacy, formatted JSON and local history.",
   "license": "AGPL-3.0",
   "engines": {
     "easyide": "^0.3.0"
@@ -26,6 +26,36 @@
       {
         "command": "nexadev.api.clearHistory",
         "title": "Clear request history",
+        "category": "NexaDev API"
+      },
+      {
+        "command": "nexadev.api.saveRequest",
+        "title": "Save API request",
+        "category": "NexaDev API"
+      },
+      {
+        "command": "nexadev.api.listRequests",
+        "title": "List saved API requests",
+        "category": "NexaDev API"
+      },
+      {
+        "command": "nexadev.api.runRequest",
+        "title": "Run saved API request",
+        "category": "NexaDev API"
+      },
+      {
+        "command": "nexadev.api.deleteRequest",
+        "title": "Delete saved API request",
+        "category": "NexaDev API"
+      },
+      {
+        "command": "nexadev.api.exportRequests",
+        "title": "Export API collection",
+        "category": "NexaDev API"
+      },
+      {
+        "command": "nexadev.api.importRequests",
+        "title": "Import API collection",
         "category": "NexaDev API"
       }
     ]
@@ -114,6 +144,182 @@
             "cwd": "${workspaceFolder}",
             "output": "capture",
             "timeoutSec": 20
+          }
+        ]
+      },
+      "nexadev.api.saveRequest": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Request name (lowercase, digits, dash or underscore)"
+          },
+          {
+            "type": "showInputBox",
+            "id": "method",
+            "prompt": "HTTP method",
+            "value": "GET"
+          },
+          {
+            "type": "showInputBox",
+            "id": "url",
+            "prompt": "HTTP(S) URL without query values"
+          },
+          {
+            "type": "showInputBox",
+            "id": "status",
+            "prompt": "Expected status (0 disables check)",
+            "value": "200"
+          },
+          {
+            "type": "showInputBox",
+            "id": "contains",
+            "prompt": "Optional response text assertion",
+            "value": ""
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/collections.sh",
+              "save",
+              "${input:name}",
+              "${input:method}",
+              "${input:url}",
+              "${input:status}",
+              "${input:contains}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 90
+          }
+        ]
+      },
+      "nexadev.api.listRequests": {
+        "type": "sandboxExec",
+        "command": [
+          "sh",
+          "${extensionPath}/bin/collections.sh",
+          "list"
+        ],
+        "cwd": "${workspaceFolder}",
+        "output": "capture",
+        "timeoutSec": 20
+      },
+      "nexadev.api.runRequest": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Saved request name"
+          },
+          {
+            "type": "showInputBox",
+            "id": "headers",
+            "prompt": "Headers (one per line; not saved)",
+            "value": ""
+          },
+          {
+            "type": "showInputBox",
+            "id": "query",
+            "prompt": "Query values (one name=value per line; not saved)",
+            "value": ""
+          },
+          {
+            "type": "showInputBox",
+            "id": "body",
+            "prompt": "Request body (not saved)",
+            "value": ""
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/collections.sh",
+              "run",
+              "${input:name}",
+              "${input:headers}",
+              "${input:query}",
+              "${input:body}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 90
+          }
+        ]
+      },
+      "nexadev.api.deleteRequest": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Saved request name"
+          },
+          {
+            "type": "showInputBox",
+            "id": "confirm",
+            "prompt": "Type DELETE API REQUEST"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/collections.sh",
+              "delete",
+              "${input:name}",
+              "${input:confirm}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 90
+          }
+        ]
+      },
+      "nexadev.api.exportRequests": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "file",
+            "prompt": "Export JSON file path",
+            "value": "api-collection.json"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/collections.sh",
+              "export",
+              "${input:file}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 90
+          }
+        ]
+      },
+      "nexadev.api.importRequests": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "file",
+            "prompt": "Import JSON file path"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/collections.sh",
+              "import",
+              "${input:file}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 90
           }
         ]
       }

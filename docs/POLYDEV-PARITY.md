@@ -32,7 +32,7 @@ automated tests, and device-level verification exist.
 - [ ] First-run bootstrap progress, retry, integrity checks, recovery, upgrade controls and arm64 device verification.
 - [ ] Version display, explicit upgrade controls, combined toolchain presets and device verification
 - [x] Template launchers implemented for HTML/CSS/JS, React/Vite, Vue/Vite, Svelte/Vite, Next.js, Express, NestJS and Go (opt-in extension; real framework installs and device checks remain open).
-- [x] Initial API Workbench extension: HTTP methods, URL, one optional header/body, status, response headers, elapsed time and bounded response body; secrets are not persisted.
+- [x] API Workbench: HTTP methods, URL, multi-header/query/body, bounded responses, redacted headers, privacy-preserving history, saved request collections with JSON import/export and repeatable status/body assertions. Runtime headers/query/body are not persisted.
 - [x] Initial Preview Server Manager extension: explicit start/status/stop/log commands with PID/log tracking, listening-port verification, collision detection and process-group cleanup (automated smoke tests added).
 - [x] Project AI scaffold: AGENTS.md, a Claude Code Skill and a review-before-activation MCP filesystem example; this is project configuration scaffolding, not an MCP runtime.
 - [x] NexaDev Skills Manager: project/user-scoped Markdown Skill create/list/validate/remove, validated ZIP import/export, explicit content snapshots and confirmed rollback; registry browsing, per-agent grants and device-level validation remain open.
@@ -68,9 +68,8 @@ automated tests, and device-level verification exist.
 - [x] HTTP methods, URL, one optional header and text/JSON body in the initial extension
 - [x] Response status, headers, elapsed time and bounded body output
 - [x] Query-parameter editor, multi-header editor, formatted JSON viewer and privacy-preserving request history; sensitive headers/body are passed via temporary curl config/files, not curl argv
-- [ ] Saved request collections, import/export and repeatable request tests
+- [x] Saved request collections, JSON import/export and repeatable response assertions (headers/query/body supplied at runtime)
 - [ ] Android Keystore-backed environment profiles with encrypted secrets, UI-managed secret references and full log redaction
-- [ ] Import/export collections and repeatable request tests
 
 ### 5. Git and collaboration
 - [x] Upstream Git remote clone, fetch, pull and push operations
