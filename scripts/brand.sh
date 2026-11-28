@@ -177,7 +177,7 @@ for source in sorted(ai_source.glob("*.kt")):
     if destination.exists():
         raise SystemExit(f"Refusing to overwrite existing native AI source: {destination}")
     destination.write_text(source.read_text())
-if {p.name for p in ai_source.glob("*.kt")} != {"AiProviderVault.kt", "AiProviderClient.kt", "AiWorkspaceTools.kt", "AiCodingAgent.kt"}:
+if {p.name for p in ai_source.glob("*.kt")} != {"AiProviderVault.kt", "AiProviderClient.kt", "AiWorkspaceTools.kt", "AiCodingAgent.kt", "AiCommandRunner.kt", "AiChatPanel.kt"}:
     raise SystemExit("Native AI provider source set is incomplete or unexpected.")
 ai_test_source = Path("native/app/src/test/java/com/nexadev/studio/ai")
 ai_test_target = APP / "src/test/java/com/nexadev/studio/ai"
@@ -189,5 +189,85 @@ for source in sorted(ai_test_source.glob("*Test.kt")):
     if destination.exists():
         raise SystemExit(f"Refusing to overwrite existing native AI test: {destination}")
     destination.write_text(source.read_text())
-print("NexaDev branding, AI sample pack, project-template sample pack and updated acceptance tests applied.")
+
+# Wire the native AI services and chat panel into the real Android workspace screen.
+container = APP / "src/main/java/dev/easyide/app/AppContainer.kt"
+container_text = container.read_text()
+if "import com.nexadev.studio.ai.AiProviderVault" not in container_text:
+    container_text = container_text.replace("import dev.easyide.app.ui.screens.demo.DemoHandoff", "import com.nexadev.studio.ai.AiProviderVault\nimport dev.easyide.app.ui.screens.demo.DemoHandoff", 1)
+if "val aiProviderVault = AiProviderVault(appContext)" not in container_text:
+    marker = "    val appContext: Context = context.applicationContext"
+    if marker not in container_text:
+        raise SystemExit("Could not locate AppContainer application context for AI vault wiring.")
+    container_text = container_text.replace(marker, marker + "\n\n    val aiProviderVault = AiProviderVault(appContext)", 1)
+container.write_text(container_text)
+
+workspace_screen = APP / "src/main/java/dev/easyide/app/ui/screens/workspace/WorkspaceScreen.kt"
+screen_text = workspace_screen.read_text()
+for import_line in (
+    "import com.nexadev.studio.ai.AiChatPanel",
+    "import com.nexadev.studio.ai.AiProviderVault",
+    "import dev.easyide.sandbox.LinuxEnvironment",
+    "import java.io.File",
+    "import androidx.compose.material3.FloatingActionButton",
+    "import androidx.compose.material3.Text",
+):
+    if import_line not in screen_text:
+        screen_text = screen_text.replace("import androidx.compose.foundation.background", import_line + "\nimport androidx.compose.foundation.background", 1)
+old_signature = """    onCloseProject: () -> Unit,
+    modifier: Modifier = Modifier,"""
+new_signature = """    onCloseProject: () -> Unit,
+    aiProviderVault: AiProviderVault,
+    aiWorkspaceRoot: File,
+    aiEnvironmentId: String,
+    aiLinuxEnvironment: LinuxEnvironment,
+    modifier: Modifier = Modifier,"""
+if old_signature in screen_text:
+    screen_text = screen_text.replace(old_signature, new_signature, 1)
+elif "aiProviderVault: AiProviderVault" not in screen_text:
+    raise SystemExit("Could not patch WorkspaceScreen parameter list.")
+if "var aiChatOpen by rememberSaveable" not in screen_text:
+    marker = "    var presetsOpen by remember { mutableStateOf(false) }"
+    if marker not in screen_text:
+        raise SystemExit("Could not locate WorkspaceScreen overlay state.")
+    screen_text = screen_text.replace(marker, marker + "\n    var aiChatOpen by rememberSaveable { mutableStateOf(false) }", 1)
+if "AiChatPanel(" not in screen_text:
+    marker = "        SnackbarHost(\n            hostState = snackbarHostState,"
+    overlay = """        FloatingActionButton(
+            onClick = { aiChatOpen = true },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        ) { Text("AI") }
+        if (aiChatOpen) {
+            AiChatPanel(
+                vault = aiProviderVault,
+                projectRoot = aiWorkspaceRoot,
+                environmentId = aiEnvironmentId,
+                linux = aiLinuxEnvironment,
+                onDismiss = { aiChatOpen = false },
+            )
+        }
+
+"""
+    if marker not in screen_text:
+        raise SystemExit("Could not locate WorkspaceScreen snackbar overlay insertion point.")
+    screen_text = screen_text.replace(marker, overlay + marker, 1)
+workspace_screen.write_text(screen_text)
+
+nav = APP / "src/main/java/dev/easyide/app/ui/navigation/AppNavHost.kt"
+nav_text = nav.read_text()
+marker = """                onCloseProject = { container.workspaces.close(projectId) },
+                editing = workspaceViewModel.editing,"""
+replacement = """                onCloseProject = { container.workspaces.close(projectId) },
+                aiProviderVault = container.aiProviderVault,
+                aiWorkspaceRoot = container.projectFiles.projectRoot(projectId),
+                aiEnvironmentId = environmentId,
+                aiLinuxEnvironment = container.linuxEnvironment,
+                editing = workspaceViewModel.editing,"""
+if marker in nav_text:
+    nav_text = nav_text.replace(marker, replacement, 1)
+elif "aiProviderVault = container.aiProviderVault" not in nav_text:
+    raise SystemExit("Could not wire AI dependencies into the workspace navigation route.")
+nav.write_text(nav_text)
+
+print("NexaDev branding, integrated AI chat, project templates and acceptance tests applied.")
 PY
