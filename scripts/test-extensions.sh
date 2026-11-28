@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euxo pipefail
+set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 API="$ROOT/extensions/nexadev.api-workbench/bin/request.sh"
 HISTORY="$ROOT/extensions/nexadev.api-workbench/bin/history.sh"
@@ -13,31 +13,24 @@ python3 - "$ROOT/extensions/nexadev.api-workbench/package.json" <<'PYMANIFEST'
 import json, sys
 p=json.load(open(sys.argv[1], encoding="utf-8"))
 steps=p["easyide"]["actions"]["nexadev.api.send"]["steps"]
-assert steps[0]["id"] == "method"
-assert steps[1]["id"] == "url"
-assert steps[2]["id"] == "headers"
-assert steps[3]["id"] == "query"
-assert steps[4]["id"] == "body"
-assert "command" not in steps[4], "input box must not execute a shell command"
+assert [steps[i]["id"] for i in range(5)] == ["method", "url", "headers", "query", "body"]
+assert "command" not in steps[4]
 run=steps[5]
 assert run["type"] == "sandboxExec"
-assert run["command"][-1] == "${input:query}", "query parameters must reach request.sh"
-assert run["command"][-2] == "${input:body}", "request body must reach request.sh"
+assert run["command"][-1] == "\${input:query}"
+assert run["command"][-2] == "\${input:body}"
 PYMANIFEST
 mkdir -p "$TMP/fakebin" "$TMP/home"
 cat > "$TMP/fakebin/curl" <<'SH'
 #!/bin/sh
-[ "${FAKE_CURL_FAIL:-0}" = 1 ] && exit 7
+[ "\${FAKE_CURL_FAIL:-0}" = 1 ] && exit 7
 headers=
 body=
-args_file=${FAKE_ARGS:-/dev/null}
-printf '%s\\n' "$@" > "$args_file"
+printf '%s\n' "$@" > "$FAKE_ARGS"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --dump-header) headers=$2; shift 2 ;;
     --config) grep '^header = ' "$2" >> "$FAKE_CAPTURE"; grep '^url-query = ' "$2" >> "$FAKE_QUERY"; shift 2 ;;
-    --header) printf '%s\n' "$2" >> "$FAKE_CAPTURE"; shift 2 ;;
-    --url-query) printf '%s\n' "$2" >> "$FAKE_QUERY"; shift 2 ;;
     --output) body=$2; shift 2 ;;
     *) shift ;;
   esac
@@ -49,77 +42,33 @@ SH
 chmod +x "$TMP/fakebin/curl"
 REAL_PATH="$PATH"
 export HOME="$TMP/home"
-FAKE_ARGS="$TMP/fake-args" FAKE_CAPTURE="$TMP/captured-headers" FAKE_QUERY="$TMP/captured-query" PATH="$TMP/fakebin:$PATH" sh "$API" GET 'https://example.com?token=do-not-store' $'Accept: application/json\nX-Test: yes' "" $'page=2\nfilter=hello world' > "$TMP/response"
+export FAKE_ARGS="$TMP/fake-args"
+export FAKE_CAPTURE="$TMP/captured-headers"
+export FAKE_QUERY="$TMP/captured-query"
+: > "$FAKE_CAPTURE"
+: > "$FAKE_QUERY"
+PATH="$TMP/fakebin:$REAL_PATH" sh "$API" GET 'https://example.com?token=do-not-store' $'Accept: application/json\nX-Test: yes' "" $'page=2\nfilter=hello world' > "$TMP/response"
 grep -q 'HTTP_STATUS=200' "$TMP/response"
-if grep -q -- '--location' "$TMP/fake-args"; then echo "HTTP client follows redirects and may forward custom credentials" >&2; exit 1; fi
+if grep -q -- '--location' "$FAKE_ARGS"; then echo "HTTP client follows redirects" >&2; exit 1; fi
 grep -q 'Content-Type: application/json' "$TMP/response"
-grep -q 'Set-Cookie: \[REDACTED\]' "$TMP/response"
+grep -Fq 'Set-Cookie: [REDACTED]' "$TMP/response"
 grep -Fq 'Authorization: [REDACTED]' "$TMP/response"
 grep -Fq 'X-API-Token: [REDACTED]' "$TMP/response"
 grep -q '"ok": true' "$TMP/response"
-[ "$(wc -l < "$TMP/captured-headers")" -eq 2 ] || { echo "multiple request headers were not passed" >&2; exit 1; }
-[ "$(wc -l < "$TMP/captured-query")" -eq 2 ] || { echo "query parameters were not passed" >&2; exit 1; }
+[ "$(wc -l < "$FAKE_CAPTURE")" -eq 2 ]
+[ "$(wc -l < "$FAKE_QUERY")" -eq 2 ]
 grep -q 'https://example.com' "$HOME/.nexadev/api-history.tsv"
-if grep -q 'do-not-store\|hello world\|filter=' "$HOME/.nexadev/api-history.tsv"; then echo "query secrets leaked into history" >&2; exit 1; fi
+if grep -q 'do-not-store\|hello world\|filter=' "$HOME/.nexadev/api-history.tsv"; then echo "query values leaked into history" >&2; exit 1; fi
 sh "$HISTORY" show > "$TMP/history"
 grep -q 'Recent requests' "$TMP/history"
 if sh "$HISTORY" clear WRONG >/dev/null 2>&1; then echo "history clear accepted wrong confirmation" >&2; exit 1; fi
 sh "$HISTORY" clear "CLEAR API HISTORY" >/dev/null
-[ ! -s "$HOME/.nexadev/api-history.tsv" ] || { echo "history clear failed" >&2; exit 1; }
-if PATH="$TMP/fakebin:$REAL_PATH" sh "$API" TRACE https://example.com "" "" >/dev/null 2>&1; then
-  echo "unsupported HTTP method was accepted" >&2
-  exit 1
-fi
-if sh "$API" GET https://user:password@example.com "" "" >/dev/null 2>&1; then
-  echo "credentials embedded in URL were accepted" >&2
-  exit 1
-fi
-if PATH="$TMP/fakebin:$REAL_PATH" sh "$API" GET file:///etc/passwd "" "" >/dev/null 2>&1; then
-  echo "non-HTTP URL was accepted" >&2
-  exit 1
-fi
-if PATH="$TMP/fakebin:$REAL_PATH" sh "$API" GET https://example.com "" "" if FAKE_CURL_FAIL=1 PATH="$TMP/fakebin:$REAL_PATH" sh "$API" GET https://example.com "" "" >/dev/null 2>&1; then
-  echo "curl network failure was reported as success" >&2
-  exit 1
-else
-  code=$?
-  [ "$code" = 7 ] || { echo "curl exit code was not propagated: $code" >&2; exit 1; }
-fi
-if sh "$PREVIEW" start 80 'echo unsafe' >/dev/null 2>&1; then
-  echo "privileged/invalid preview port was accepted" >&2
-  exit 1
-fi
-PATH="$REAL_PATH"
-export PATH
-if sh "$PREVIEW" start 18764 'sleep 30' >/dev/null 2>&1; then
-  echo "non-listening preview process was incorrectly marked ready" >&2
-  exit 1
-fi
-sh "$PREVIEW" start 18765 'python3 -m http.server 18765 --bind 127.0.0.1' > "$TMP/server-start"
-grep -q 'verified port 18765' "$TMP/server-start"
-[ -s "$HOME/.nexadev/servers/18765.start" ] || { echo "preview process identity fingerprint missing" >&2; exit 1; }
-sh "$PREVIEW" status | grep -q 'state=running'
-curl --fail --silent http://127.0.0.1:18765/ >/dev/null
-if sh "$PREVIEW" start 18765 'python3 -m http.server 18765 --bind 127.0.0.1' >/dev/null 2>&1; then
-  echo "port collision was not detected" >&2
-  exit 1
-fi
-sh "$PREVIEW" stop 18765 >/dev/null
-[ ! -e "$HOME/.nexadev/servers/18765.start" ] || { echo "preview identity fingerprint was not cleaned" >&2; exit 1; }
-i=0
-while curl --fail --silent http://127.0.0.1:18765/ >/dev/null 2>&1 && [ "$i" -lt 8 ]; do
-  sleep 1
-  i=$((i + 1))
-done
-if curl --fail --silent http://127.0.0.1:18765/ >/dev/null 2>&1; then
-  echo "preview server still responds after stop" >&2
-  exit 1
-fi
-echo "API request/history/query and preview-manager smoke tests passed."
-page=1\rX-Injected: yes' >/dev/null 2>&1; then
-  echo "control characters in query parameters were accepted" >&2
-  exit 1
-fi
+[ ! -s "$HOME/.nexadev/api-history.tsv" ]
+if PATH="$TMP/fakebin:$REAL_PATH" sh "$API" TRACE https://example.com "" "" >/dev/null 2>&1; then echo "unsupported HTTP method was accepted" >&2; exit 1; fi
+if sh "$API" GET https://user:password@example.com "" "" >/dev/null 2>&1; then echo "credentials embedded in URL were accepted" >&2; exit 1; fi
+if PATH="$TMP/fakebin:$REAL_PATH" sh "$API" GET file:///etc/passwd "" "" >/dev/null 2>&1; then echo "non-HTTP URL was accepted" >&2; exit 1; fi
+query_with_cr="$(printf 'page=1\rX-Injected: yes')"
+if PATH="$TMP/fakebin:$REAL_PATH" sh "$API" GET https://example.com "" "" "$query_with_cr" >/dev/null 2>&1; then echo "control characters in query parameters were accepted" >&2; exit 1; fi
 if FAKE_CURL_FAIL=1 PATH="$TMP/fakebin:$REAL_PATH" sh "$API" GET https://example.com "" "" >/dev/null 2>&1; then
   echo "curl network failure was reported as success" >&2
   exit 1
@@ -127,34 +76,18 @@ else
   code=$?
   [ "$code" = 7 ] || { echo "curl exit code was not propagated: $code" >&2; exit 1; }
 fi
-if sh "$PREVIEW" start 80 'echo unsafe' >/dev/null 2>&1; then
-  echo "privileged/invalid preview port was accepted" >&2
-  exit 1
-fi
-PATH="$REAL_PATH"
-export PATH
-if sh "$PREVIEW" start 18764 'sleep 30' >/dev/null 2>&1; then
-  echo "non-listening preview process was incorrectly marked ready" >&2
-  exit 1
-fi
+if sh "$PREVIEW" start 80 'echo unsafe' >/dev/null 2>&1; then echo "invalid preview port was accepted" >&2; exit 1; fi
+export PATH="$REAL_PATH"
+if sh "$PREVIEW" start 18764 'sleep 30' >/dev/null 2>&1; then echo "non-listening process was marked ready" >&2; exit 1; fi
 sh "$PREVIEW" start 18765 'python3 -m http.server 18765 --bind 127.0.0.1' > "$TMP/server-start"
 grep -q 'verified port 18765' "$TMP/server-start"
-[ -s "$HOME/.nexadev/servers/18765.start" ] || { echo "preview process identity fingerprint missing" >&2; exit 1; }
+[ -s "$HOME/.nexadev/servers/18765.start" ]
 sh "$PREVIEW" status | grep -q 'state=running'
 curl --fail --silent http://127.0.0.1:18765/ >/dev/null
-if sh "$PREVIEW" start 18765 'python3 -m http.server 18765 --bind 127.0.0.1' >/dev/null 2>&1; then
-  echo "port collision was not detected" >&2
-  exit 1
-fi
+if sh "$PREVIEW" start 18765 'python3 -m http.server 18765 --bind 127.0.0.1' >/dev/null 2>&1; then echo "port collision was not detected" >&2; exit 1; fi
 sh "$PREVIEW" stop 18765 >/dev/null
-[ ! -e "$HOME/.nexadev/servers/18765.start" ] || { echo "preview identity fingerprint was not cleaned" >&2; exit 1; }
+[ ! -e "$HOME/.nexadev/servers/18765.start" ]
 i=0
-while curl --fail --silent http://127.0.0.1:18765/ >/dev/null 2>&1 && [ "$i" -lt 8 ]; do
-  sleep 1
-  i=$((i + 1))
-done
-if curl --fail --silent http://127.0.0.1:18765/ >/dev/null 2>&1; then
-  echo "preview server still responds after stop" >&2
-  exit 1
-fi
+while curl --fail --silent http://127.0.0.1:18765/ >/dev/null 2>&1 && [ "$i" -lt 8 ]; do sleep 1; i=$((i + 1)); done
+if curl --fail --silent http://127.0.0.1:18765/ >/dev/null 2>&1; then echo "preview server still responds after stop" >&2; exit 1; fi
 echo "API request/history/query and preview-manager smoke tests passed."
