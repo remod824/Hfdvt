@@ -49,11 +49,13 @@ class AiWorkspaceTools(workspace: File) {
         require(query.isNotBlank() && query.length <= 256 && query.none { it.isISOControl() })
         require(maxMatches in 1..500)
         val results = mutableListOf<SearchMatch>()
+        var scannedFiles = 0
         root.walkTopDown().onEnter { directory ->
             directory == root || (!directory.isHidden && directory.name !in IGNORED_DIRS)
         }.filter { it.isFile && !it.isHidden && it.length() <= MAX_FILE_BYTES }
             .forEach { file ->
-                if (results.size >= maxMatches) return@forEach
+                if (results.size >= maxMatches || scannedFiles >= MAX_SCANNED_FILES) return@forEach
+                scannedFiles++
                 val relative = file.relativeTo(root).invariantSeparatorsPath
                 runCatching { file.readLines(Charsets.UTF_8) }.getOrNull()?.forEachIndexed { index, line ->
                     if (results.size < maxMatches && line.contains(query, ignoreCase = true)) {
@@ -93,7 +95,7 @@ class AiWorkspaceTools(workspace: File) {
 
     /** Undo is allowed only while the file still contains the bytes this tool applied. */
     fun undo(appliedChangeId: String) {
-        val change = undo.remove(appliedChangeId) ?: error("Undo entry is missing or already used")
+        val change = undo[appliedChangeId] ?: error("Undo entry is missing or already used")
         require(change.file.isFile && sha256(change.file.readBytes()) == change.afterHash) {
             "File changed after apply; refusing to overwrite newer work"
         }
@@ -102,6 +104,7 @@ class AiWorkspaceTools(workspace: File) {
         } else {
             atomicWrite(change.file, change.before)
         }
+        undo.remove(appliedChangeId)
     }
 
     fun discard(changeId: String) {
@@ -157,6 +160,7 @@ class AiWorkspaceTools(workspace: File) {
 
     private companion object {
         const val MAX_FILE_BYTES = 1024 * 1024
+        const val MAX_SCANNED_FILES = 5000
         const val MAX_LINE_CHARS = 1000
         const val MAX_DIFF_CHARS = 64 * 1024
         val IGNORED_DIRS = setOf(".git", "node_modules", ".gradle", "build", ".idea")
