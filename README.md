@@ -29,7 +29,7 @@ This is a staged engineering project, not a claim that every PolyDev feature alr
 - [x] Initial API request tool and local preview process manager (limited first version)
 - [x] Project-level AI instructions, a Claude Code Skill and a review-before-activation MCP example
 - [ ] Full API collections, encrypted environment profiles and built-in MCP runtime
-- [ ] Deployment integrations (Vercel / Cloudflare Pages) with explicit user approval
+- [x] Initial Vercel / Cloudflare Pages CLI deployment commands with exact user confirmation (encrypted auth and live deployment tests remain open)
 - [ ] MCP servers, project skills and delegated review/test agents
 - [ ] Device testing, regression suite, accessibility and performance checks
 
