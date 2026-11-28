@@ -179,5 +179,15 @@ for source in sorted(ai_source.glob("*.kt")):
     destination.write_text(source.read_text())
 if {p.name for p in ai_source.glob("*.kt")} != {"AiProviderVault.kt", "AiProviderClient.kt"}:
     raise SystemExit("Native AI provider source set is incomplete or unexpected.")
+ai_test_source = Path("native/app/src/test/java/com/nexadev/studio/ai")
+ai_test_target = APP / "src/test/java/com/nexadev/studio/ai"
+if not ai_test_source.is_dir():
+    raise SystemExit(f"Missing native AI provider tests: {ai_test_source}")
+ai_test_target.mkdir(parents=True, exist_ok=True)
+for source in sorted(ai_test_source.glob("*Test.kt")):
+    destination = ai_test_target / source.name
+    if destination.exists():
+        raise SystemExit(f"Refusing to overwrite existing native AI test: {destination}")
+    destination.write_text(source.read_text())
 print("NexaDev branding, AI sample pack, project-template sample pack and updated acceptance tests applied.")
 PY
