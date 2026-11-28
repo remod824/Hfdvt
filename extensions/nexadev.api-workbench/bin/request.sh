@@ -24,7 +24,7 @@ config="$tmp/request.conf"
 : > "$config"
 escape_config() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
 # Config file lives in a mode-700 temporary directory and is deleted on every exit path.
-# This keeps secrets out of curl's command-line arguments and all history/log output.
+# This keeps secrets out of curl's command-line arguments and all history/log output. Redirects are not followed to prevent forwarding credentials to another host.
 while IFS= read -r line || [ -n "$line" ]; do
   [ -n "$line" ] || continue
   case "$line" in *:*) ;; *) echo "Each header must use Name: value format" >&2; exit 2 ;; esac
@@ -48,7 +48,7 @@ if [ -n "$body" ] && [ "$method" != GET ] && [ "$method" != HEAD ]; then
   printf '%s' "$body" > "$tmp/request-body"
   printf 'data-binary = "@%s"\n' "$tmp/request-body" >> "$config"
 fi
-if curl --disable --config "$config" --silent --show-error --location --proto '=http,https' --proto-redir '=http,https' --max-time 60 --max-filesize 1048576 --request "$method" --dump-header "$tmp/headers" --output "$tmp/body" --write-out 'HTTP_STATUS=%{http_code}\nTOTAL_TIME_SECONDS=%{time_total}\n' "$url" > "$tmp/meta"; then
+if curl --disable --config "$config" --silent --show-error --proto '=http,https' --proto-redir '=http,https' --max-time 60 --max-filesize 1048576 --request "$method" --dump-header "$tmp/headers" --output "$tmp/body" --write-out 'HTTP_STATUS=%{http_code}\nTOTAL_TIME_SECONDS=%{time_total}\n' "$url" > "$tmp/meta"; then
   :
 else
   code=$?
