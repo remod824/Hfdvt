@@ -17,7 +17,9 @@ boundary.
 - Go toolchain preset and project templates for HTML/CSS/JS, React/Vite, Vue/Vite,
   Svelte/Vite, Next.js, Express, NestJS and Go.
 - API Workbench with HTTP methods, multi-line headers, query parameters, bounded and
-  formatted JSON responses, and local history that excludes query values, headers and bodies.
+  formatted JSON responses, privacy-preserving history, saved request collections,
+  JSON import/export and repeatable status/body assertions. Runtime credentials and payloads
+  are supplied only when a request runs and are not stored in collections.
 - Preview process manager with listener verification, port-collision checks, process-group
   cleanup and PID-reuse protection.
 - Vercel and Cloudflare Pages deployment commands with exact typed confirmation and
@@ -25,18 +27,22 @@ boundary.
 - NexaDev Skills Manager for project/user-scoped Markdown Skills, validated ZIP import/export, version snapshots and confirmation-gated rollback.
 - Initial MCP configuration registry for project-local `.mcp.json` entries. It writes
   configuration only; it is not an MCP client/runtime.
-- Project-level AI instructions and a CLI-based agent sample. It is not yet a full
-  integrated AI coding agent and requires a separately configured provider/CLI.
+- Native NexaDev AI panel integrated into the active workspace, with Android Keystore-backed
+  provider keys, OpenAI-compatible model discovery, streaming chat, workspace-scoped file
+  search/read, staged file proposals with explicit approval/rejection, guarded undo and
+  confirmed bounded test tasks. A compatible provider and API key are still required.
 
 ## Remaining work
 
 - First-run runtime progress, integrity checks, recovery/upgrade controls and arm64 device verification.
-- AI agent still needs project indexing, plan preview, multi-file diff/checkpoints, request cancellation, token/cost accounting and on-device verification.
+- AI agent still needs project indexing, plan preview, multi-file diff/checkpoints,
+  request cancellation, token/cost accounting, persistent conversation history and
+  on-device verification.
 - Embedded WebView preview, hot reload UI, Android lifecycle cleanup and device testing.
-- API request collections, import/export, encrypted environment profiles and repeatable tests.
+- API encrypted environment profiles and UI-managed secret references.
 - GitHub OAuth/device flow, merge-conflict editor and credential-recovery device tests.
 - Native MCP transport/runtime, tool discovery, per-tool approval prompts and runtime allowlists.
-- Skills registry/import-export, version history/rollback and per-agent scope grants.
+- Skills registry browsing, per-agent scope grants and device-level validation.
 - Accessibility, localization, low-memory, crash recovery, backup/restore and migration tests.
 
 See [the parity tracker](docs/POLYDEV-PARITY.md) for implementation status and release gates.
