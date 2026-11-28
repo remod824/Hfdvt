@@ -1,0 +1,196 @@
+{
+  "name": "deploy",
+  "publisher": "nexadev",
+  "version": "0.1.0",
+  "displayName": "NexaDev Deploy",
+  "description": "Explicitly approved preview and production deployments through Vercel CLI or Cloudflare Pages Wrangler.",
+  "license": "AGPL-3.0",
+  "engines": {
+    "easyide": "^0.3.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "nexadev.deploy.vercelPreview",
+        "title": "Deploy Vercel preview",
+        "category": "NexaDev Deploy"
+      },
+      {
+        "command": "nexadev.deploy.vercelProduction",
+        "title": "Deploy Vercel production",
+        "category": "NexaDev Deploy"
+      },
+      {
+        "command": "nexadev.deploy.cloudflarePreview",
+        "title": "Deploy Cloudflare Pages preview",
+        "category": "NexaDev Deploy"
+      },
+      {
+        "command": "nexadev.deploy.cloudflareProduction",
+        "title": "Deploy Cloudflare Pages production",
+        "category": "NexaDev Deploy"
+      }
+    ]
+  },
+  "easyide": {
+    "capabilities": [
+      "sandbox.exec",
+      "network(*)"
+    ],
+    "actions": {
+      "nexadev.deploy.vercelPreview": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "directory",
+            "prompt": "Build output directory",
+            "value": "dist"
+          },
+          {
+            "type": "showInputBox",
+            "id": "confirm",
+            "prompt": "Type DEPLOY PREVIEW to approve this Vercel preview deployment"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/deploy.sh",
+              "vercel",
+              "preview",
+              "${input:directory}",
+              "",
+              "",
+              "${input:confirm}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 900
+          }
+        ]
+      },
+      "nexadev.deploy.vercelProduction": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "directory",
+            "prompt": "Build output directory",
+            "value": "dist"
+          },
+          {
+            "type": "showInputBox",
+            "id": "confirm",
+            "prompt": "Type DEPLOY PRODUCTION to approve a live Vercel production deployment"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/deploy.sh",
+              "vercel",
+              "production",
+              "${input:directory}",
+              "",
+              "",
+              "${input:confirm}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 900
+          }
+        ]
+      },
+      "nexadev.deploy.cloudflarePreview": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "directory",
+            "prompt": "Build output directory",
+            "value": "dist"
+          },
+          {
+            "type": "showInputBox",
+            "id": "project",
+            "prompt": "Existing Cloudflare Pages project name"
+          },
+          {
+            "type": "showInputBox",
+            "id": "branch",
+            "prompt": "Preview branch name",
+            "value": "nexadev-preview"
+          },
+          {
+            "type": "showInputBox",
+            "id": "confirm",
+            "prompt": "Type DEPLOY PREVIEW to approve this Cloudflare preview deployment"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/deploy.sh",
+              "cloudflare",
+              "preview",
+              "${input:directory}",
+              "${input:project}",
+              "${input:branch}",
+              "${input:confirm}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 900
+          }
+        ]
+      },
+      "nexadev.deploy.cloudflareProduction": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "directory",
+            "prompt": "Build output directory",
+            "value": "dist"
+          },
+          {
+            "type": "showInputBox",
+            "id": "project",
+            "prompt": "Existing Cloudflare Pages project name"
+          },
+          {
+            "type": "showInputBox",
+            "id": "branch",
+            "prompt": "Configured production branch",
+            "value": "main"
+          },
+          {
+            "type": "showInputBox",
+            "id": "confirm",
+            "prompt": "Type DEPLOY PRODUCTION to approve a live Cloudflare production deployment"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/deploy.sh",
+              "cloudflare",
+              "production",
+              "${input:directory}",
+              "${input:project}",
+              "${input:branch}",
+              "${input:confirm}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 900
+          }
+        ]
+      }
+    }
+  }
+}
