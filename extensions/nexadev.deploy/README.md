@@ -19,3 +19,8 @@ Every action asks for an exact confirmation phrase before invoking a deployment 
 - Vercel must already be linked to the intended project. Cloudflare Pages project must already exist and the chosen production branch must match its configured production branch.
 - The extension does not create projects, manage secrets, configure build settings, or verify deployed application behavior.
 - Treat this as an initial CLI integration, not a fully managed deployment platform. Encrypted credential profiles and deployment/device acceptance tests remain open.
+
+
+## Authentication safety
+
+Deploy commands require `VERCEL_TOKEN` or both `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the host-provided protected environment. They do not invoke interactive login or rely on credentials saved by a CLI in the Linux home directory. The current mobile extension host does not yet expose an Android Keystore-backed provider-secret settings screen; until that is implemented, do not place tokens in project files, command arguments, or shell history. Live deployment remains unverified.
