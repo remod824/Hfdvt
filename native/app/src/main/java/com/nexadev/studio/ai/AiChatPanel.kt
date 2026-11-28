@@ -6,13 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Dialog
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -136,7 +135,7 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                 }
                 OutlinedTextField(model, { model = it }, label = { Text("Модель") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Text("Чат", style = MaterialTheme.typography.titleMedium)
-                Column(modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 70.dp, max = 210.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp, max = 210.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     messages.forEach { (who, text) -> Text("$who: $text", style = MaterialTheme.typography.bodyMedium) }
                     if (streamingText.isNotEmpty()) Text("AI: $streamingText", color = MaterialTheme.colorScheme.primary)
                     if (busy) Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { CircularProgressIndicator(); Text("Выполняется запрос…") }
