@@ -21,8 +21,8 @@ automated tests, and device-level verification exist.
 
 ### Current implementation status (2026-11-28)
 - [x] NexaDev app ID, display name and adaptive launcher branding are applied by the reproducible build script.
-- [x] NexaDev AI sample extension is packaged under the app's extension assets; missing provider is labelled honestly. It still requires a separately configured CLI and does not yet provide project-aware edit tools, approvals, diff/undo or streaming.
-- [x] NexaDev Templates extension is packaged with launchers for HTML/CSS/JS, React/Vite, Vue/Vite, Svelte/Vite, Next.js, Express, NestJS and Go. CI checks the manifest and shell syntax; actual install/build/reopen smoke tests and device verification remain open.
+- [x] NexaDev AI sample extension is packaged as an opt-in sample pack under `assets/extension-samples`; missing provider is labelled honestly. It still requires a separately configured CLI and does not yet provide project-aware edit tools, approvals, diff/undo or streaming.
+- [x] NexaDev Templates opt-in sample extension is packaged under `assets/extension-samples` with launchers for HTML/CSS/JS, React/Vite, Vue/Vite, Svelte/Vite, Next.js, Express, NestJS and Go. CI checks the manifest and shell syntax; actual install/build/reopen smoke tests and device verification remain open.
 - [ ] No item below is considered release-complete until its stated acceptance and device tests pass.
 
 
