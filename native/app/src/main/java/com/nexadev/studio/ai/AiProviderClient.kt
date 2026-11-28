@@ -31,6 +31,9 @@ class AiProviderClient(
     ): Result<String> = runCatching {
         require(model.isNotBlank() && model.length <= 256 && model.none { it.isISOControl() })
         require(messages.isNotEmpty() && messages.size <= 100)
+        require(messages.sumOf { it.second.length } <= MAX_REQUEST_BODY_BYTES / 2) {
+            "Conversation context is too large"
+        }
         val root = AiProviderVault.normalizeBaseUrl(baseUrl) ?: error("Invalid provider URL")
         val body = JSONObject().put("model", model).put("messages", JSONArray().also { array ->
             messages.forEach { (role, content) ->
@@ -53,6 +56,7 @@ class AiProviderClient(
         messagesJson: String,
     ): Result<AiCompletion> = runCatching {
         require(model.isNotBlank() && model.length <= 256 && model.none { it.isISOControl() })
+        require(messagesJson.length <= MAX_REQUEST_BODY_BYTES / 2) { "Conversation context is too large" }
         val messages = JSONArray(messagesJson)
         require(messages.length() in 1..100)
         val tools = JSONArray()
@@ -111,7 +115,11 @@ class AiProviderClient(
             }
         }
         return try {
-            if (body != null) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            if (body != null) {
+                val requestBytes = body.toByteArray(Charsets.UTF_8)
+                require(requestBytes.size <= MAX_REQUEST_BODY_BYTES) { "AI provider request is too large" }
+                connection.outputStream.use { it.write(requestBytes) }
+            }
             val status = connection.responseCode
             if (status !in 200..299) error("AI provider request failed (HTTP $status)")
             val stream = connection.inputStream
@@ -133,6 +141,7 @@ class AiProviderClient(
 
     private companion object {
         const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+        const val MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024
         const val MAX_COMPLETION_CHARS = 32_000
         const val MAX_TOOL_ARGUMENTS = 1_100_000
         const val MAX_TOOL_CALLS = 3
