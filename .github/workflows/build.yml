@@ -67,7 +67,17 @@ jobs:
           assert 'name="app_name">NexaDev Studio</string>' in strings
           gradle = Path("services/mobile/app/build.gradle.kts").read_text()
           assert 'com.nexadev.studio' in gradle
-          print("Branding and NexaDev AI extension checks passed.")
+          templates = Path("services/mobile/app/src/main/assets/extensions/nexadev.templates")
+          template_manifest = json.loads((templates / "package.json").read_text())
+          assert template_manifest["name"] == "nexadev.templates"
+          assert len(template_manifest["contributes"]["commands"]) == 8
+          create_script = templates / "bin/create.sh"
+          import subprocess
+          subprocess.run(["sh", "-n", str(create_script)], check=True)
+          script_text = create_script.read_text()
+          for kind in ("html", "react", "vue", "svelte", "next", "express", "nest", "go"):
+              assert f'"{kind}")' in script_text, kind
+          print("Branding, NexaDev AI and 8 project template checks passed.")
           PY
           cat validation.log
       - name: Upload validation diagnostics
