@@ -14,15 +14,24 @@ automated tests, and device-level verification exist.
 - [x] Declarative extension packs, themes and appearance settings
 - [ ] Git network sync is not sufficiently device-tested; merge editor and credential helper absent
 - [ ] VS Code extensions that execute code are not supported (Node extension host not built)
-- [ ] Claude Code CLI is not integrated by upstream
+- [ ] Upstream includes a sample agent extension that invokes `claude -p` when installed; it is not a production-ready integrated agent and otherwise falls back to echo
 - [ ] No debugger or notebook support in upstream
 
 ## NexaDev parity work
 
+### Current implementation status (2026-11-28)
+- [x] NexaDev app ID, display name and adaptive launcher branding are applied by the reproducible build script.
+- [x] NexaDev AI sample extension is packaged under the app's extension assets; missing provider is labelled honestly. It still requires a separately configured CLI and does not yet provide project-aware edit tools, approvals, diff/undo or streaming.
+- [x] NexaDev Templates extension is packaged with launchers for HTML/CSS/JS, React/Vite, Vue/Vite, Svelte/Vite, Next.js, Express, NestJS and Go. CI checks the manifest and shell syntax; actual install/build/reopen smoke tests and device verification remain open.
+- [ ] No item below is considered release-complete until its stated acceptance and device tests pass.
+
+
 ### 1. Runtime and project creation
 - [ ] First-run Ubuntu setup with progress, retry, integrity checks and recovery
-- [ ] Supported Node.js/npm and Python/pip presets, with version display and upgrade controls
-- [ ] Project templates: HTML/CSS/JS, React, Vue, Svelte, Next.js, Express, NestJS and Go
+- [x] Upstream has Ubuntu + Node.js/npm and Ubuntu + Python/pip environment presets.
+- [ ] Version display, explicit upgrade controls, combined toolchain presets and device verification
+- [x] Template launchers implemented for HTML/CSS/JS, React/Vite, Vue/Vite, Svelte/Vite, Next.js, Express, NestJS and Go.
+- [ ] Framework install/build/launch/reopen smoke tests on arm64 Android; error recovery and offline handling
 - [ ] Template smoke tests: create, install dependencies, build, launch and reopen
 
 ### 2. AI coding agent
