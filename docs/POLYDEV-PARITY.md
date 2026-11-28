@@ -28,7 +28,7 @@ automated tests, and device-level verification exist.
 
 ### 1. Runtime and project creation
 - [ ] First-run Ubuntu setup with progress, retry, integrity checks and recovery
-- [x] Upstream has Ubuntu + Node.js/npm and Ubuntu + Python/pip environment presets.
+- [x] Upstream has Ubuntu + Node.js/npm and Ubuntu + Python/pip presets; NexaDev adds a dedicated Ubuntu + Go preset.
 - [ ] Version display, explicit upgrade controls, combined toolchain presets and device verification
 - [x] Template launchers implemented for HTML/CSS/JS, React/Vite, Vue/Vite, Svelte/Vite, Next.js, Express, NestJS and Go.
 - [ ] Framework install/build/launch/reopen smoke tests on arm64 Android; error recovery and offline handling
