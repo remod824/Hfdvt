@@ -100,6 +100,9 @@ EOF
     [ "$errors" -eq 0 ] || { echo "$errors Skill(s) failed validation." >&2; exit 1; }
     echo "Validated $count Skill(s)."
     ;;
+  export|import|snapshot|history|rollback)
+    exec python3 "$(dirname "$0")/skill_archive.py" "$@"
+    ;;
   remove)
     scope=${2:-}; name=${3:-}; confirm=${4:-}
     valid_name "$name" || { echo "Invalid Skill name." >&2; exit 2; }
@@ -111,5 +114,5 @@ EOF
     rm -rf "$target"
     echo "Removed $scope Skill: $name"
     ;;
-  *) echo "Usage: skills.sh list | create project|user NAME DESCRIPTION | validate | remove project|user NAME 'REMOVE SKILL'" >&2; exit 2 ;;
+  *) echo "Usage: skills.sh list | create project|user NAME DESCRIPTION | validate | remove project|user NAME 'REMOVE SKILL' | export SCOPE NAME ZIP | import SCOPE ZIP | snapshot SCOPE NAME | history SCOPE NAME | rollback SCOPE NAME VERSION 'RESTORE SKILL VERSION'" >&2; exit 2 ;;
 esac
