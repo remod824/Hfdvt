@@ -36,6 +36,7 @@ automated tests, and device-level verification exist.
 - [x] Initial Preview Server Manager extension: explicit start/status/stop/log commands with PID/log tracking, listening-port verification, collision detection and process-group cleanup (automated smoke tests added).
 - [x] Project AI scaffold: AGENTS.md, a Claude Code Skill and a review-before-activation MCP filesystem example; this is project configuration scaffolding, not an MCP runtime.
 - [x] Initial NexaDev Skills Manager: project/user-scoped Markdown Skill create/list/validate/remove with semver metadata and explicit removal confirmation; registry browsing, import/export, version history and per-agent grants remain open.
+- [x] Initial MCP configuration registry: project-local `.mcp.json` list/add/validate/remove, JSON-array argument validation, atomic writes, 0600 permissions and explicit removal confirmation. This manages config only; it is not an MCP client/runtime.
 - [ ] Framework install/build/launch/reopen smoke tests on arm64 Android; error recovery and offline handling
 - [ ] Preview manager: embedded WebView, hot reload UI, port verification, process-tree cleanup and lifecycle/device tests
 - [x] Isolated smoke tests for all eight template launchers and safe AI-config scaffold creation (mocked package managers; not real dependency installs)
@@ -81,7 +82,8 @@ automated tests, and device-level verification exist.
 - [ ] Android APK/AAB export guidance or build pipeline with signing kept user-controlled
 
 ### 7. Extensibility and quality
-- [ ] MCP server registry with permission prompts and tool allowlists
+- [x] Project MCP server configuration registry with validation and explicit add/remove controls
+- [ ] Native MCP transport/runtime, tool discovery, per-tool approval prompts, runtime allowlists, OAuth/secret storage and device-level validation
 - [x] Project-level AGENTS.md and Claude Code Skill starter with reviewable safety instructions
 - [x] Initial native Skills Manager extension with project/user scope, create/list/validate/remove and semver metadata
 - [ ] Skills registry/import/export, version history/rollback, per-agent scope grants and device-level validation
