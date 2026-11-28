@@ -95,7 +95,8 @@ class AiWorkspaceTools(workspace: File) {
         parent.mkdirs()
         val canonicalParent = parent.canonicalFile
         require(isInside(canonicalParent)) { "Target parent escaped workspace" }
-        require(!Files.isSymbolicLink(parent.toPath()) && !Files.isSymbolicLink(change.file.toPath())) {
+        requireNoSymlinkAncestors(parent)
+        require(!Files.isSymbolicLink(change.file.toPath())) {
             "Symbolic links are not writable through AI tools"
         }
         atomicWrite(change.file, change.after)
@@ -108,7 +109,10 @@ class AiWorkspaceTools(workspace: File) {
     /** Undo is allowed only while the file still contains the bytes this tool applied. */
     fun undo(appliedChangeId: String) {
         val change = undo[appliedChangeId] ?: error("Undo entry is missing or already used")
-        require(change.file.isFile && sha256(change.file.readBytes()) == change.afterHash) {
+        requireNoSymlinkAncestors(change.file.parentFile ?: error("Invalid target parent"))
+        require(!Files.isSymbolicLink(change.file.toPath()))
+        require(change.file.isFile && change.file.length() <= MAX_FILE_BYTES &&
+            sha256(change.file.readBytes()) == change.afterHash) {
             "File changed after apply; refusing to overwrite newer work"
         }
         if (change.before == null) {
@@ -154,6 +158,17 @@ class AiWorkspaceTools(workspace: File) {
 
     private fun isInside(file: File): Boolean =
         file == root || file.path.startsWith(root.path + File.separator)
+
+    private fun requireNoSymlinkAncestors(directory: File) {
+        var cursor: File? = directory.absoluteFile
+        while (cursor != null && cursor != root) {
+            require(!Files.isSymbolicLink(cursor.toPath())) {
+                "Symbolic links are not writable through AI tools"
+            }
+            cursor = cursor.parentFile
+        }
+        require(cursor == root) { "Target parent escaped workspace" }
+    }
 
     private fun atomicWrite(target: File, bytes: ByteArray) {
         val parent = target.parentFile ?: error("Invalid target")
