@@ -10,8 +10,10 @@ import kotlin.concurrent.thread
 class AiProviderClientTest {
     @Test fun streamsContentDeltasAsTheyArrive() {
         ServerSocket(0).use { server ->
+            server.soTimeout = 15_000
             val worker = thread {
                 server.accept().use { socket ->
+                    socket.soTimeout = 15_000
                     val input = socket.getInputStream()
                     val headers = ByteArrayOutputStream()
                     var marker = 0
@@ -45,13 +47,14 @@ class AiProviderClientTest {
                 }
             }
             val chunks = mutableListOf<String>()
-            val result = AiProviderClient().completeWithToolsStreaming(
+            val result = AiProviderClient(readTimeoutMs = 15_000).completeWithToolsStreaming(
                 "http://127.0.0.1:" + server.localPort + "/v1",
                 "test-key",
                 "test-model",
                 """[{"role":"user","content":"hello"}]""",
             ) { chunks += it }
-            worker.join()
+            worker.join(20_000)
+            assertTrue("SSE test server did not finish", !worker.isAlive)
             assertTrue(result.isSuccess)
             assertEquals("Hello", result.getOrThrow().text)
             assertEquals(listOf("Hel", "lo"), chunks)
