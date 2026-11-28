@@ -10,7 +10,7 @@ sh -n "$PREVIEW"
 mkdir -p "$TMP/fakebin"
 cat > "$TMP/fakebin/curl" <<'SH'
 #!/bin/sh
-[ "\${FAKE_CURL_FAIL:-0}" = 1 ] && exit 7
+[ "$FAKE_CURL_FAIL" = 1 ] && exit 7
 headers=
 body=
 while [ "$#" -gt 0 ]; do
