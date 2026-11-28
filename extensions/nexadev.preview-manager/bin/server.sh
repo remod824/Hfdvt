@@ -97,11 +97,12 @@ case "$action" in
       [ -f "$pidfile" ] || continue
       p=$(basename "$pidfile" .pid)
       pid=$(cat "$pidfile")
-      if kill -0 "$pid" 2>/dev/null; then
+      case "$p:$pid" in *[!0-9:]*|:*) printf 'port=%s state=invalid-record\n' "$p"; rm -f "$pidfile" "$base/$p.group"; continue ;; esac
+      if kill -0 "$pid" 2>/dev/null && port_open "$p"; then
         printf 'port=%s pid=%s state=running url=http://127.0.0.1:%s\n' "$p" "$pid" "$p"
       else
         printf 'port=%s pid=%s state=stopped\n' "$p" "$pid"
-        rm -f "$pidfile"
+        rm -f "$pidfile" "$base/$p.group"
       fi
       found=1
     done
