@@ -57,6 +57,7 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
     var status by remember { mutableStateOf("") }
     var proposal by remember { mutableStateOf<AiWorkspaceTools.ProposedChange?>(null) }
     var pendingTest by remember { mutableStateOf<AiCommandRunner.TestTask?>(null) }
+    var pendingDeleteProvider by remember { mutableStateOf<String?>(null) }
     var testOutput by remember { mutableStateOf("") }
     var testExit by remember { mutableStateOf<Int?>(null) }
 
@@ -104,6 +105,11 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                 OutlinedTextField(providerName, { providerName = it }, label = { Text("Название") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("Base URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(apiKey, { apiKey = it }, label = { Text("API-ключ") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (providerId.isNotBlank() && profiles.any { it.id == providerId }) {
+                    OutlinedButton(onClick = { pendingDeleteProvider = providerId }) {
+                        Text("Удалить выбранного провайдера")
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Button(onClick = {
                         val id = newProviderId.trim().lowercase()
@@ -158,14 +164,14 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                         Button(enabled = !busy, onClick = {
                             busy = true
                             scope.launch {
-                                val result = withContext(Dispatchers.IO) { agent.approveAndContinue(change.id) }
+                                val result = withContext(Dispatchers.IO) { agent.approveAndContinue(change.id) { chunk -> scope.launch { streamingText += chunk } } }
                                 proposal = null; handle(result); busy = false
                             }
                         }) { Text("Применить") }
                         OutlinedButton(enabled = !busy, onClick = {
                             busy = true
                             scope.launch {
-                                val result = withContext(Dispatchers.IO) { agent.rejectAndContinue(change.id) }
+                                val result = withContext(Dispatchers.IO) { agent.rejectAndContinue(change.id) { chunk -> scope.launch { streamingText += chunk } } }
                                 proposal = null; handle(result); busy = false
                             }
                         }) { Text("Отклонить") }
@@ -186,6 +192,32 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                 if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
             }
         }
+    }
+
+    pendingDeleteProvider?.let { id ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteProvider = null },
+            title = { Text("Удалить провайдера?") },
+            text = { Text("Профиль и сохранённый API-ключ будут удалены из защищённого хранилища.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching { vault.delete(id) }
+                        .onSuccess {
+                            profiles.removeAll { it.id == id }
+                            agent.clearConversation()
+                            if (providerId == id) {
+                                providerId = profiles.firstOrNull()?.id.orEmpty()
+                                model = ""
+                                discoveredModels = emptyList()
+                            }
+                            status = "Провайдер удалён"
+                        }
+                        .onFailure { status = it.message ?: "Не удалось удалить провайдера" }
+                    pendingDeleteProvider = null
+                }) { Text("Удалить") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDeleteProvider = null }) { Text("Отмена") } },
+        )
     }
 
     pendingTest?.let { task ->
