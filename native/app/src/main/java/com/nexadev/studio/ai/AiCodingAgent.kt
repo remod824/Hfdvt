@@ -102,11 +102,22 @@ class AiCodingAgent(
                     }
                 })
             active.messages.put(assistant)
-            for (call in completion.toolCalls) {
+            for ((index, call) in completion.toolCalls.withIndex()) {
                 when (val result = executeReadOnlyOrPropose(call)) {
                     is ToolResult.Proposal -> {
                         pending[result.proposal.id] = result.proposal
                         pendingCallIds[result.proposal.id] = call.id
+                        // A tool-call assistant message must receive exactly one result for
+                        // every call before the conversation can be sent again. Pause at the
+                        // first write proposal and explicitly close all later calls without
+                        // executing them; otherwise approval would resume with an invalid
+                        // OpenAI tool-call transcript.
+                        completion.toolCalls.drop(index + 1).forEach { skipped ->
+                            active.messages.put(toolMessage(
+                                skipped.id,
+                                "Not executed: another file change is awaiting user approval. Retry after it is reviewed."
+                            ))
+                        }
                         return TurnResult.ApprovalRequired(result.proposal)
                     }
                     is ToolResult.Output -> active.messages.put(toolMessage(call.id, result.value))
