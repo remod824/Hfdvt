@@ -28,13 +28,13 @@ if sh "$DEPLOY" vercel preview dist "" "" "" >/dev/null 2>&1; then
 fi
 test ! -s "$DEPLOY_LOG"
 sh "$DEPLOY" vercel preview dist "" "" "DEPLOY PREVIEW" >/dev/null
-grep -Fqx 'vercel deploy --yes dist' "$DEPLOY_LOG"
+grep -Fqx -- '--yes vercel deploy --yes dist' "$DEPLOY_LOG"
 sh "$DEPLOY" vercel production dist "" "" "DEPLOY PRODUCTION" >/dev/null
-grep -Fqx 'vercel deploy --prod --yes dist' "$DEPLOY_LOG"
+grep -Fqx -- '--yes vercel deploy --prod --yes dist' "$DEPLOY_LOG"
 sh "$DEPLOY" cloudflare preview dist nexadev-site preview "DEPLOY PREVIEW" >/dev/null
-grep -Fqx 'wrangler pages deploy dist --project-name nexadev-site --branch preview --commit-dirty=true' "$DEPLOY_LOG"
+grep -Fqx -- '--yes wrangler pages deploy dist --project-name nexadev-site --branch preview --commit-dirty=true' "$DEPLOY_LOG"
 sh "$DEPLOY" cloudflare production dist nexadev-site main "DEPLOY PRODUCTION" >/dev/null
-grep -Fqx 'wrangler pages deploy dist --project-name nexadev-site --branch main --commit-dirty=true' "$DEPLOY_LOG"
+grep -Fqx -- '--yes wrangler pages deploy dist --project-name nexadev-site --branch main --commit-dirty=true' "$DEPLOY_LOG"
 if env -u CLOUDFLARE_API_TOKEN sh "$DEPLOY" cloudflare production dist nexadev-site main "DEPLOY PRODUCTION" >/dev/null 2>&1; then
   echo "Cloudflare deployment accepted without an API token" >&2; exit 1
 fi
