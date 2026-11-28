@@ -40,4 +40,36 @@ sh "$SKILLS" remove project review-pr "REMOVE SKILL" >/dev/null
 test ! -e .claude/skills/review-pr
 sh "$SKILLS" remove user shared-rules "REMOVE SKILL" >/dev/null
 test ! -e "$HOME/.claude/skills/shared-rules"
+
+# Safe archive import/export and explicit snapshot/rollback.
+sh "$SKILLS" snapshot project review-pr > "$TMP/snapshot"
+version=$(sed -n 's/^Snapshot created: \([^ ]*\).*/\1/p' "$TMP/snapshot")
+test -n "$version"
+sh "$SKILLS" history project review-pr | grep -q "$version"
+sh "$SKILLS" export project review-pr "$TMP/review-pr.zip" > "$TMP/export"
+test -s "$TMP/review-pr.zip"
+sh "$SKILLS" remove project review-pr "REMOVE SKILL" >/dev/null
+sh "$SKILLS" import project "$TMP/review-pr.zip" > "$TMP/import"
+grep -q 'Imported review-pr' "$TMP/import"
+test -f .claude/skills/review-pr/SKILL.md
+sh "$SKILLS" snapshot project review-pr > "$TMP/snapshot2"
+version2=$(sed -n 's/^Snapshot created: \([^ ]*\).*/\1/p' "$TMP/snapshot2")
+printf '\n## Changed\n\nTemporary content.\n' >> .claude/skills/review-pr/SKILL.md
+if sh "$SKILLS" rollback project review-pr "$version2" WRONG >/dev/null 2>&1; then
+  echo "Skill rollback accepted missing confirmation" >&2
+  exit 1
+fi
+sh "$SKILLS" rollback project review-pr "$version2" "RESTORE SKILL VERSION" > "$TMP/rollback"
+! grep -q 'Temporary content' .claude/skills/review-pr/SKILL.md
+python3 - "$TMP/evil.zip" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("../escaped/SKILL.md", "---\nname: escaped\ndescription: bad\nversion: 1.0.0\n---\n")
+PY
+if sh "$SKILLS" import project "$TMP/evil.zip" >/dev/null 2>&1; then
+  echo "Skill archive traversal was accepted" >&2
+  exit 1
+fi
+test ! -e "$TMP/escaped"
+
 echo "Skills manager smoke tests passed."
