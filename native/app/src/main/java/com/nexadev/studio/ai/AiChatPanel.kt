@@ -42,7 +42,7 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
     val workspace = remember(projectRoot) { AiWorkspaceTools(projectRoot) }
     val agent = remember(projectRoot, vault) { AiCodingAgent(vault, client, workspace) }
     val runner = remember(projectRoot, environmentId, linux) { AiCommandRunner(linux, environmentId, projectRoot) }
-    val profiles = remember { mutableStateListOf<AiProviderProfile>().apply { addAll(vault.profiles()) } }
+    val profiles = remember { mutableStateListOf<AiProviderProfile>().apply { addAll(runCatching { vault.profiles() }.getOrDefault(emptyList())) } }
     val messages = remember { mutableStateListOf<Pair<String, String>>() }
     val scope = rememberCoroutineScope()
     var providerId by remember { mutableStateOf(profiles.firstOrNull()?.id.orEmpty()) }
@@ -119,7 +119,11 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                         val selected = profiles.firstOrNull { it.id == providerId } ?: return@OutlinedButton
                         busy = true
                         scope.launch {
-                            val result = withContext(Dispatchers.IO) { client.discoverModels(selected.baseUrl, vault.apiKeyFor(providerId).orEmpty()) }
+                            val result = withContext(Dispatchers.IO) {
+                                val key = runCatching { vault.apiKeyFor(providerId) }.getOrNull().orEmpty()
+                                if (key.isBlank()) Result.failure(IllegalStateException("Ключ провайдера недоступен"))
+                                else client.discoverModels(selected.baseUrl, key)
+                            }
                             discoveredModels = result.getOrElse { emptyList() }
                             if (discoveredModels.isNotEmpty() && model.isBlank()) model = discoveredModels.first()
                             status = if (discoveredModels.isEmpty()) result.exceptionOrNull()?.message ?: "Модели не найдены" else "Найдено моделей: \${discoveredModels.size}"
