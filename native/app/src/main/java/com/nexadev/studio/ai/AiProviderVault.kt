@@ -54,31 +54,53 @@ class AiProviderVault(context: Context) {
     private data class Entry(val id: String, val name: String, val baseUrl: String, val apiKey: String)
 
     private fun readAll(): List<Entry> {
-        if (!file.isFile) return emptyList()
-        return runCatching {
+        if (!file.exists()) return emptyList()
+        require(file.isFile && file.length() in (IV_BYTES + 1).toLong()..MAX_VAULT_BYTES.toLong()) {
+            "Saved AI provider vault has an invalid size; refusing to overwrite it"
+        }
+        try {
             val raw = file.readBytes()
-            require(raw.size > IV_BYTES)
             val cipher = Cipher.getInstance(TRANSFORMATION).apply {
                 init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, raw, 0, IV_BYTES))
             }
             val json = JSONArray(cipher.doFinal(raw, IV_BYTES, raw.size - IV_BYTES).decodeToString())
-            buildList {
+            require(json.length() <= MAX_PROVIDERS) { "Too many saved AI providers" }
+            val entries = buildList {
                 for (i in 0 until json.length()) {
                     val item = json.getJSONObject(i)
-                    add(Entry(item.getString("id"), item.getString("name"), item.getString("baseUrl"), item.getString("apiKey")))
+                    val id = item.getString("id")
+                    val name = item.getString("name")
+                    val baseUrl = normalizeBaseUrl(item.getString("baseUrl"))
+                    val apiKey = item.getString("apiKey")
+                    require(ID.matches(id) && name.isNotBlank() && name.length <= 64 &&
+                        name.none { it.isISOControl() } && baseUrl != null &&
+                        apiKey.isNotBlank() && apiKey.length <= 8192 && apiKey.none { it.isISOControl() }) {
+                        "Saved AI provider entry is invalid"
+                    }
+                    add(Entry(id, name, baseUrl!!, apiKey))
                 }
             }
-        }.getOrDefault(emptyList())
+            require(entries.map { it.id }.distinct().size == entries.size) { "Duplicate AI provider entries" }
+            return entries
+        } catch (failure: Exception) {
+            throw IllegalStateException(
+                "Saved AI provider credentials could not be read; refusing to overwrite the vault",
+                failure,
+            )
+        }
     }
 
     private fun writeAll(entries: List<Entry>) {
+        require(entries.size <= MAX_PROVIDERS) { "Too many AI provider profiles" }
         val json = JSONArray()
         entries.forEach { entry ->
             json.put(JSONObject().put("id", entry.id).put("name", entry.name)
                 .put("baseUrl", entry.baseUrl).put("apiKey", entry.apiKey))
         }
+        val payload = json.toString().encodeToByteArray()
+        require(payload.size <= MAX_VAULT_BYTES - IV_BYTES) { "AI provider vault is too large" }
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val encrypted = cipher.iv + cipher.doFinal(json.toString().encodeToByteArray())
+        val encrypted = cipher.iv + cipher.doFinal(payload)
         val temp = File(file.parentFile, "${file.name}.tmp")
         temp.writeBytes(encrypted)
         try {
@@ -109,6 +131,8 @@ class AiProviderVault(context: Context) {
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_BYTES = 12
         private const val TAG_BITS = 128
+        private const val MAX_PROVIDERS = 50
+        private const val MAX_VAULT_BYTES = 1024 * 1024
 
         /** Only HTTPS endpoints are accepted, except loopback for an on-device gateway. */
         fun normalizeBaseUrl(value: String): String? = runCatching {
