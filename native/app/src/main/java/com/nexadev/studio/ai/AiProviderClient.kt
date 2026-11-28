@@ -110,7 +110,7 @@ class AiProviderClient(
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
             }
         }
-        try {
+        return try {
             if (body != null) connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             if (status !in 200..299) error("AI provider request failed (HTTP $status)")
