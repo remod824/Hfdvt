@@ -66,4 +66,4 @@ if sh "$GEN" html test-html >/dev/null 2>&1; then
   echo "existing target was overwritten" >&2
   exit 1
 fi
-echo "All eight template launchers passed isolated smoke tests."
+echo "All eight template launchers and the AI project scaffold passed isolated smoke tests."
