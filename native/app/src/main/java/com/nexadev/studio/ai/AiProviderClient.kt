@@ -92,6 +92,74 @@ class AiProviderClient(
         AiCompletion(message.optString("content").take(MAX_COMPLETION_CHARS), calls)
     }
 
+
+    /** Server-sent events transport; content deltas are forwarded as they arrive. */
+    fun completeWithToolsStreaming(baseUrl: String, apiKey: String, model: String, messagesJson: String, onText: (String) -> Unit): Result<AiCompletion> = runCatching {
+        require(model.isNotBlank() && model.length <= 256 && model.none { it.isISOControl() })
+        require(messagesJson.length <= MAX_REQUEST_BODY_BYTES / 2) { "Conversation context is too large" }
+        val messages = JSONArray(messagesJson)
+        require(messages.length() in 1..100)
+        val tools = JSONArray()
+            .put(tool("read_file", "Read a UTF-8 text file inside the active project.", JSONObject().put("path", stringSchema("Project-relative file path")), listOf("path")))
+            .put(tool("search_files", "Search text in project files.", JSONObject().put("query", stringSchema("Text to find")), listOf("query")))
+            .put(tool("propose_write", "Prepare a file change for user approval.", JSONObject().put("path", stringSchema("Project-relative target path")).put("content", stringSchema("Complete proposed UTF-8 file content")), listOf("path", "content")))
+        val body = JSONObject().put("model", model).put("messages", messages).put("tools", tools)
+            .put("tool_choice", "auto").put("parallel_tool_calls", false).put("stream", true)
+        val root = AiProviderVault.normalizeBaseUrl(baseUrl) ?: error("Invalid provider URL")
+        val connection = (URL("$root/chat/completions").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; connectTimeout = connectTimeoutMs; readTimeout = readTimeoutMs
+            instanceFollowRedirects = false; doOutput = true
+            setRequestProperty("Accept", "text/event-stream")
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Authorization", "Bearer $apiKey")
+        }
+        val output = StringBuilder()
+        data class PartialCall(var id: String = "", var name: String = "", val args: StringBuilder = StringBuilder())
+        val partialCalls = sortedMapOf<Int, PartialCall>()
+        try {
+            val bytes = body.toString().toByteArray(Charsets.UTF_8)
+            require(bytes.size <= MAX_REQUEST_BODY_BYTES)
+            connection.outputStream.use { it.write(bytes) }
+            val status = connection.responseCode
+            if (status !in 200..299) error("AI provider request failed (HTTP $status)")
+            connection.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                var consumed = 0
+                lines.forEach { line ->
+                    consumed += line.length
+                    require(consumed <= MAX_RESPONSE_BYTES) { "AI provider response is too large" }
+                    if (!line.startsWith("data:")) return@forEach
+                    val payload = line.removePrefix("data:").trim()
+                    if (payload.isEmpty() || payload == "[DONE]") return@forEach
+                    val delta = JSONObject(payload).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta") ?: return@forEach
+                    val content = delta.optString("content").takeIf { it.isNotEmpty() }
+                    if (content != null) {
+                        output.append(content)
+                        require(output.length <= MAX_COMPLETION_CHARS)
+                        onText(content)
+                    }
+                    val calls = delta.optJSONArray("tool_calls") ?: return@forEach
+                    for (i in 0 until calls.length()) {
+                        val item = calls.optJSONObject(i) ?: continue
+                        val partial = partialCalls.getOrPut(item.optInt("index", 0)) { PartialCall() }
+                        if (item.has("id")) partial.id += item.optString("id")
+                        item.optJSONObject("function")?.let { fn ->
+                            partial.name += fn.optString("name")
+                            partial.args.append(fn.optString("arguments"))
+                        }
+                        require(partial.args.length <= MAX_TOOL_ARGUMENTS)
+                    }
+                }
+            }
+        } finally { connection.disconnect() }
+        require(partialCalls.size <= MAX_TOOL_CALLS)
+        val calls = partialCalls.values.map { item ->
+            require(item.id.isNotBlank() && item.id.length <= 128 && item.id.none { it.isISOControl() })
+            require(item.name in ALLOWED_TOOLS)
+            AiToolCall(item.id, item.name, JSONObject(item.args.toString()))
+        }
+        AiCompletion(output.toString(), calls)
+    }
+
     private fun stringSchema(description: String) =
         JSONObject().put("type", "string").put("description", description)
 
