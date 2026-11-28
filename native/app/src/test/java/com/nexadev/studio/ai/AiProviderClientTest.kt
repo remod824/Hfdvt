@@ -3,6 +3,7 @@ package com.nexadev.studio.ai
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayOutputStream
 import java.net.ServerSocket
 import kotlin.concurrent.thread
 
@@ -11,16 +12,25 @@ class AiProviderClientTest {
         ServerSocket(0).use { server ->
             val worker = thread {
                 server.accept().use { socket ->
-                    val input = socket.getInputStream().bufferedReader()
-                    var contentLength = 0
-                    while (true) {
-                        val line = input.readLine() ?: break
-                        if (line.isEmpty()) break
-                        if (line.startsWith("Content-Length:", ignoreCase = true)) {
-                            contentLength = line.substringAfter(":").trim().toInt()
+                    val input = socket.getInputStream()
+                    val headers = ByteArrayOutputStream()
+                    var marker = 0
+                    while (marker < 4) {
+                        val next = input.read()
+                        if (next < 0) error("Incomplete HTTP headers")
+                        headers.write(next)
+                        marker = when {
+                            marker == 0 && next == 13 -> 1
+                            marker == 1 && next == 10 -> 2
+                            marker == 2 && next == 13 -> 3
+                            marker == 3 && next == 10 -> 4
+                            next == 13 -> 1
+                            else -> 0
                         }
                     }
-                    repeat(contentLength) { if (input.read() < 0) error("Incomplete request") }
+                    val headerText = headers.toString(Charsets.UTF_8.name())
+                    val contentLength = Regex("(?im)^Content-Length:\\s*(\\d+)").find(headerText)?.groupValues?.get(1)?.toInt() ?: 0
+                    repeat(contentLength) { if (input.read() < 0) error("Incomplete request body") }
                     val body = listOf(
                         """data: {"choices":[{"delta":{"content":"Hel"}}]}""",
                         """data: {"choices":[{"delta":{"content":"lo"}}]}""",
