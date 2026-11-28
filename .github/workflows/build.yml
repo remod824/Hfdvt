@@ -112,13 +112,13 @@ jobs:
           for kind in ("html", "next", "express", "nest", "go"):
               assert f"  {kind})" in script_text, kind
           assert "react|vue|svelte)" in script_text
-          for extension in ("nexadev.api-workbench", "nexadev.deploy", "nexadev.preview-manager"):
+          for extension in ("nexadev.api-workbench", "nexadev.deploy", "nexadev.preview-manager", "nexadev.skills"):
               manifest = json.loads((app / "assets/extension-samples" / extension / "package.json").read_text())
               assert manifest["publisher"] == "nexadev"
               assert manifest["easyide"]["actions"]
               for script in (app / "assets/extension-samples" / extension).rglob("*.sh"):
                   subprocess.run(["sh", "-n", str(script)], check=True)
-          print("Branding, NexaDev AI, templates, API workbench and preview manager checks passed.")
+          print("Branding, NexaDev AI, templates, API workbench, preview manager and Skills manager checks passed.")
           PY
           cat validation.log
       - name: Upload validation diagnostics
@@ -134,6 +134,8 @@ jobs:
         run: bash scripts/test-extensions.sh
       - name: Smoke-test deployment approvals and boundaries
         run: bash scripts/test-deploy.sh
+      - name: Smoke-test Skills manager
+        run: bash scripts/test-skills.sh
       - name: Run unit tests
         working-directory: upstream/services/mobile
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
