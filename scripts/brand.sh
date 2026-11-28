@@ -101,6 +101,15 @@ if not templates_source.is_dir():
 if templates_target.exists():
     raise SystemExit(f"Refusing to overwrite existing templates extension: {templates_target}")
 copytree(templates_source, templates_target)
+# Package the first API workbench and preview process manager as opt-in sample extensions.
+for extension in ("nexadev.api-workbench", "nexadev.preview-manager"):
+    source = Path("extensions") / extension
+    destination = APP / "src/main/assets/extension-samples" / extension
+    if not source.is_dir():
+        raise SystemExit(f"Missing NexaDev extension source: {source}")
+    if destination.exists():
+        raise SystemExit(f"Refusing to overwrite existing extension: {destination}")
+    copytree(source, destination)
 # Never present the upstream echo fallback as a working AI model.
 send = target / "bin/send.sh"
 send_text = send.read_text()
@@ -132,15 +141,17 @@ if not sample_test.is_file():
     raise SystemExit(f"Missing sample-pack test: {sample_test}")
 test_text = sample_test.read_text()
 old_ids = 'assertEquals(listOf("easyide.sample-agents", "easyide.sample-chat", "easyide.sample-docker"), samples.map { it.id })'
-new_ids = 'assertEquals(listOf("easyide.sample-agents", "easyide.sample-chat", "easyide.sample-docker", "nexadev.nexadev-agent", "nexadev.templates"), samples.map { it.id })'
+new_ids = 'assertEquals(listOf("easyide.sample-agents", "easyide.sample-chat", "easyide.sample-docker", "nexadev.api-workbench", "nexadev.nexadev-agent", "nexadev.preview-manager", "nexadev.templates"), samples.map { it.id })'
 old_names = 'assertEquals(listOf("Agents (sample)", "Chat (sample)", "Docker (sample)"), samples.map { it.name })'
-new_names = 'assertEquals(listOf("Agents (sample)", "Chat (sample)", "Docker (sample)", "NexaDev AI", "NexaDev Project Templates"), samples.map { it.name })'
+new_names = 'assertEquals(listOf("Agents (sample)", "Chat (sample)", "Docker (sample)", "NexaDev API Workbench", "NexaDev AI", "NexaDev Preview Server Manager", "NexaDev Project Templates"), samples.map { it.name })'
 if old_ids not in test_text or old_names not in test_text:
     raise SystemExit("Upstream sample-pack test changed; refusing to silently skip acceptance coverage.")
 test_text = test_text.replace(old_ids, new_ids).replace(old_names, new_names)
 needle_test = "    @Test fun `each pack validates clean with the capabilities it needs and no more`() {"
 extra_test = """    @Test fun `NexaDev sample packs validate as ordinary opt-in extensions`() {
+        assertEquals("nexadev.api-workbench", load("nexadev.api-workbench").id.value)
         assertEquals("nexadev.nexadev-agent", load("nexadev.nexadev-agent").id.value)
+        assertEquals("nexadev.preview-manager", load("nexadev.preview-manager").id.value)
         assertEquals("nexadev.templates", load("nexadev.templates").id.value)
     }
 
