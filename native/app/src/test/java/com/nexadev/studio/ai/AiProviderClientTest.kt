@@ -39,14 +39,14 @@ class AiProviderClientTest {
                     ).joinToString("\n")
                     val bytes = body.toByteArray(Charsets.UTF_8)
                     val output = socket.getOutputStream()
-                    output.write(("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: \${bytes.size}\r\nConnection: close\r\n\r\n").toByteArray())
+                    output.write(("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: " + bytes.size + "\r\nConnection: close\r\n\r\n").toByteArray())
                     output.write(bytes)
                     output.flush()
                 }
             }
             val chunks = mutableListOf<String>()
             val result = AiProviderClient().completeWithToolsStreaming(
-                "http://127.0.0.1:\${server.localPort}/v1",
+                "http://127.0.0.1:" + server.localPort + "/v1",
                 "test-key",
                 "test-model",
                 """[{"role":"user","content":"hello"}]""",
