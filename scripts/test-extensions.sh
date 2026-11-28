@@ -24,16 +24,17 @@ printf '{"ok":true}' > "$body"
 printf 'HTTP_STATUS=200\nTOTAL_TIME_SECONDS=0.012\n'
 SH
 chmod +x "$TMP/fakebin/curl"
+REAL_PATH="$PATH"
 PATH="$TMP/fakebin:$PATH" sh "$API" GET https://example.com "" "" > "$TMP/response"
 grep -q 'HTTP_STATUS=200' "$TMP/response"
 grep -q 'Content-Type: application/json' "$TMP/response"
 grep -q 'Set-Cookie: \[REDACTED\]' "$TMP/response"
 grep -q '{"ok":true}' "$TMP/response"
-if sh "$API" TRACE https://example.com "" "" >/dev/null 2>&1; then
+if PATH="$TMP/fakebin:$REAL_PATH" sh "$API" TRACE https://example.com "" "" >/dev/null 2>&1; then
   echo "unsupported HTTP method was accepted" >&2
   exit 1
 fi
-if sh "$API" GET file:///etc/passwd "" "" >/dev/null 2>&1; then
+if PATH="$TMP/fakebin:$REAL_PATH" sh "$API" GET file:///etc/passwd "" "" >/dev/null 2>&1; then
   echo "non-HTTP URL was accepted" >&2
   exit 1
 fi
@@ -41,6 +42,8 @@ if sh "$PREVIEW" start 80 'echo unsafe' >/dev/null 2>&1; then
   echo "privileged/invalid preview port was accepted" >&2
   exit 1
 fi
+PATH="$REAL_PATH"
+export PATH
 export HOME="$TMP/home"
 mkdir -p "$HOME"
 # A process that does not actually bind its declared port must not be reported as ready.
