@@ -3,7 +3,7 @@
   "publisher": "nexadev",
   "version": "0.1.0",
   "displayName": "NexaDev MCP Registry",
-  "description": "Manage project-local stdio MCP server entries in .mcp.json; servers remain disabled until a compatible agent reads the file.",
+  "description": "Manage project-local stdio MCP server entries in .mcp.json; adding an entry does not launch it from NexaDev.",
   "license": "AGPL-3.0",
   "engines": {
     "easyide": "^0.3.0"
