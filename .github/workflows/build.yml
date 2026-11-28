@@ -71,7 +71,7 @@ jobs:
           assert 'id = "ubuntu-24.04-go"' in images and 'setupFor("golang-go")' in images
           templates = Path("services/mobile/app/src/main/assets/extension-samples/nexadev.templates")
           template_manifest = json.loads((templates / "package.json").read_text())
-          assert template_manifest["name"] == "nexadev.templates"
+          assert template_manifest["name"] == "templates"
           assert len(template_manifest["contributes"]["commands"]) == 8
           create_script = templates / "bin/create.sh"
           import subprocess
