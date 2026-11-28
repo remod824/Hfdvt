@@ -60,8 +60,9 @@ automated tests, and device-level verification exist.
 ### 4. API workbench
 - [x] HTTP methods, URL, one optional header and text/JSON body in the initial extension
 - [x] Response status, headers, elapsed time and bounded body output
-- [ ] Query-parameter editor, multi-header editor, formatted JSON viewer and request history
-- [ ] Environment profiles with encrypted secrets and redaction in logs
+- [x] Query-parameter editor, multi-header editor, formatted JSON viewer and privacy-preserving request history
+- [ ] Saved request collections, import/export and repeatable request tests
+- [ ] Android Keystore-backed environment profiles with encrypted secrets, UI-managed secret references and full log redaction
 - [ ] Import/export collections and repeatable request tests
 
 ### 5. Git and collaboration
