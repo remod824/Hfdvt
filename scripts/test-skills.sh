@@ -23,6 +23,23 @@ if sh "$SKILLS" create project '../escape' "bad name" >/dev/null 2>&1; then
   echo "path traversal Skill name was accepted" >&2
   exit 1
 fi
+if sh "$SKILLS" create project multiline 
+  echo "Skill removal accepted missing confirmation" >&2
+  exit 1
+fi
+sh "$SKILLS" create user shared-rules "Shared user-level workflow instructions." >/dev/null
+test -f "$HOME/.claude/skills/shared-rules/SKILL.md"
+sh "$SKILLS" validate > "$TMP/validate-both"
+grep -q 'Validated 2 Skills' "$TMP/validate-both"
+sh "$SKILLS" remove project review-pr "REMOVE SKILL" >/dev/null
+test ! -e .claude/skills/review-pr
+sh "$SKILLS" remove user shared-rules "REMOVE SKILL" >/dev/null
+test ! -e "$HOME/.claude/skills/shared-rules"
+echo "Skills manager smoke tests passed."
+first line\nsecond line' >/dev/null 2>&1; then
+  echo "multiline Skill description was accepted" >&2
+  exit 1
+fi
 if sh "$SKILLS" remove project review-pr WRONG >/dev/null 2>&1; then
   echo "Skill removal accepted missing confirmation" >&2
   exit 1
