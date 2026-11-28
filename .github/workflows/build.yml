@@ -85,6 +85,14 @@ jobs:
           agent_dir = app / "assets/extension-samples/nexadev.nexadev-agent"
           for script in agent_dir.rglob("*.sh"):
               subprocess.run(["sh", "-n", str(script)], check=True)
+          import os, tempfile
+          with tempfile.TemporaryDirectory() as work:
+              result = subprocess.run(
+                  ["sh", str(agent_dir / "bin/send.sh"), "ci-session", "test prompt"],
+                  cwd=work, env={"PATH": "/usr/bin:/bin"}, capture_output=True, text=True, check=True
+              )
+              reply = json.loads(result.stdout)
+              assert reply.get("state") == "error" and "No AI provider is configured" in reply["text"]
           strings = (app / "res/values/strings.xml").read_text()
           assert 'name="app_name">NexaDev Studio</string>' in strings
           gradle = Path("services/mobile/app/build.gradle.kts").read_text()
