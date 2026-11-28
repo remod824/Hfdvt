@@ -73,12 +73,15 @@ if sh "$PREVIEW" start 18764 'sleep 30' >/dev/null 2>&1; then
 fi
 sh "$PREVIEW" start 18765 'python3 -m http.server 18765 --bind 127.0.0.1' > "$TMP/server-start"
 grep -q 'verified port 18765' "$TMP/server-start"
+[ -s "$HOME/.nexadev/servers/18765.start" ] || { echo "preview process identity fingerprint missing" >&2; exit 1; }
+sh "$PREVIEW" status | grep -q 'state=running'
 curl --fail --silent http://127.0.0.1:18765/ >/dev/null
 if sh "$PREVIEW" start 18765 'python3 -m http.server 18765 --bind 127.0.0.1' >/dev/null 2>&1; then
   echo "port collision was not detected" >&2
   exit 1
 fi
 sh "$PREVIEW" stop 18765 >/dev/null
+[ ! -e "$HOME/.nexadev/servers/18765.start" ] || { echo "preview identity fingerprint was not cleaned" >&2; exit 1; }
 i=0
 while curl --fail --silent http://127.0.0.1:18765/ >/dev/null 2>&1 && [ "$i" -lt 8 ]; do
   sleep 1
