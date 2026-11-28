@@ -1,0 +1,207 @@
+package com.nexadev.studio.ai
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Dialog
+import androidx.compose.material3.DialogProperties
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import dev.easyide.sandbox.LinuxEnvironment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+@Composable
+fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String, linux: LinuxEnvironment, onDismiss: () -> Unit) {
+    val client = remember { AiProviderClient() }
+    val workspace = remember(projectRoot) { AiWorkspaceTools(projectRoot) }
+    val agent = remember(projectRoot, vault) { AiCodingAgent(vault, client, workspace) }
+    val runner = remember(projectRoot, environmentId, linux) { AiCommandRunner(linux, environmentId, projectRoot) }
+    val profiles = remember { mutableStateListOf<AiProviderProfile>().apply { addAll(vault.profiles()) } }
+    val messages = remember { mutableStateListOf<Pair<String, String>>() }
+    val scope = rememberCoroutineScope()
+    var providerId by remember { mutableStateOf(profiles.firstOrNull()?.id.orEmpty()) }
+    var providerName by remember { mutableStateOf("") }
+    var newProviderId by remember { mutableStateOf("") }
+    var baseUrl by remember { mutableStateOf("https://api.openai.com/v1") }
+    var apiKey by remember { mutableStateOf("") }
+    var model by remember { mutableStateOf("") }
+    var discoveredModels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var prompt by remember { mutableStateOf("") }
+    var streamingText by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var proposal by remember { mutableStateOf<AiWorkspaceTools.ProposedChange?>(null) }
+    var pendingTest by remember { mutableStateOf<AiCommandRunner.TestTask?>(null) }
+    var testOutput by remember { mutableStateOf("") }
+    var testExit by remember { mutableStateOf<Int?>(null) }
+
+    fun handle(result: AiCodingAgent.TurnResult) {
+        when (result) {
+            is AiCodingAgent.TurnResult.Reply -> {
+                messages += "AI" to streamingText.ifBlank { result.text }
+                streamingText = ""
+                proposal = null
+            }
+            is AiCodingAgent.TurnResult.ApprovalRequired -> {
+                if (streamingText.isNotBlank()) messages += "AI" to streamingText
+                streamingText = ""
+                proposal = result.proposal
+            }
+            is AiCodingAgent.TurnResult.Failed -> {
+                messages += "Ошибка" to result.message
+                streamingText = ""
+                status = result.message
+            }
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.fillMaxWidth(0.96f), shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("NexaDev AI", style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = onDismiss) { Text("Закрыть") }
+                }
+                Text("Провайдеры и модели", style = MaterialTheme.typography.titleMedium)
+                if (profiles.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    profiles.forEach { profile ->
+                        OutlinedButton(onClick = {
+                            providerId = profile.id
+                            newProviderId = profile.id
+                            providerName = profile.name
+                            baseUrl = profile.baseUrl
+                            discoveredModels = emptyList()
+                            model = ""
+                        }) { Text(profile.name.take(16)) }
+                    }
+                }
+                OutlinedTextField(newProviderId, { newProviderId = it }, label = { Text("ID провайдера") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(providerName, { providerName = it }, label = { Text("Название") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("Base URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(apiKey, { apiKey = it }, label = { Text("API-ключ") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Button(onClick = {
+                        val id = newProviderId.trim().lowercase()
+                        val saved = runCatching { vault.save(id, providerName, baseUrl, apiKey) }.getOrDefault(false)
+                        if (saved) {
+                            profiles.clear(); profiles.addAll(vault.profiles())
+                            providerId = id; apiKey = ""
+                            status = "Ключ сохранён в Android Keystore"
+                        } else status = "Не удалось сохранить: проверьте ID, URL и ключ"
+                    }) { Text("Сохранить") }
+                    OutlinedButton(enabled = providerId.isNotBlank(), onClick = {
+                        val selected = profiles.firstOrNull { it.id == providerId } ?: return@OutlinedButton
+                        busy = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { client.discoverModels(selected.baseUrl, vault.apiKeyFor(providerId).orEmpty()) }
+                            discoveredModels = result.getOrElse { emptyList() }
+                            if (discoveredModels.isNotEmpty() && model.isBlank()) model = discoveredModels.first()
+                            status = if (discoveredModels.isEmpty()) result.exceptionOrNull()?.message ?: "Модели не найдены" else "Найдено моделей: \${discoveredModels.size}"
+                            busy = false
+                        }
+                    }) { Text("Загрузить модели") }
+                }
+                if (discoveredModels.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    discoveredModels.take(4).forEach { item -> OutlinedButton(onClick = { model = item }) { Text(item.take(18)) } }
+                }
+                OutlinedTextField(model, { model = it }, label = { Text("Модель") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Text("Чат", style = MaterialTheme.typography.titleMedium)
+                Column(modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 70.dp, max = 210.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    messages.forEach { (who, text) -> Text("$who: $text", style = MaterialTheme.typography.bodyMedium) }
+                    if (streamingText.isNotEmpty()) Text("AI: $streamingText", color = MaterialTheme.colorScheme.primary)
+                    if (busy) Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { CircularProgressIndicator(); Text("Выполняется запрос…") }
+                }
+                OutlinedTextField(prompt, { prompt = it }, label = { Text("Задача для AI") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                Button(enabled = !busy && proposal == null && providerId.isNotBlank() && model.isNotBlank() && prompt.isNotBlank(), onClick = {
+                    val text = prompt.trim(); prompt = ""; messages += "Вы" to text; streamingText = ""; busy = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            agent.runTurnStreaming(providerId, model, text) { chunk -> scope.launch { streamingText += chunk } }
+                        }
+                        handle(result); busy = false
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Отправить") }
+
+                proposal?.let { change ->
+                    Text("Изменение ожидает подтверждения: \${change.path}", style = MaterialTheme.typography.titleSmall)
+                    Text(change.diff, modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(enabled = !busy, onClick = {
+                            busy = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { agent.approveAndContinue(change.id) }
+                                proposal = null; handle(result); busy = false
+                            }
+                        }) { Text("Применить") }
+                        OutlinedButton(enabled = !busy, onClick = {
+                            busy = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { agent.rejectAndContinue(change.id) }
+                                proposal = null; handle(result); busy = false
+                            }
+                        }) { Text("Отклонить") }
+                    }
+                }
+
+                val tasks = runner.availableTasks()
+                if (tasks.isNotEmpty()) {
+                    Text("Тесты проекта", style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        tasks.forEach { task -> OutlinedButton(enabled = !busy && proposal == null, onClick = { pendingTest = task }) { Text(task.label) } }
+                    }
+                }
+                if (testExit != null) {
+                    Text("Код завершения: $testExit")
+                    Text(testOutput, modifier = Modifier.fillMaxWidth().heightIn(max = 100.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
+                }
+                if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+            }
+        }
+    }
+
+    pendingTest?.let { task ->
+        AlertDialog(
+            onDismissRequest = { pendingTest = null },
+            title = { Text("Подтвердить запуск тестов?") },
+            text = { Text("Запустить фиксированную команду \${task.command} в текущем проекте? Тайм-аут — 2 минуты.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingTest = null; busy = true; testOutput = ""; testExit = null
+                    scope.launch {
+                        runCatching { runner.run(task) }
+                            .onSuccess { testOutput = it.output; testExit = it.exitCode; status = if (it.timedOut) "Остановлено по тайм-ауту" else "Тесты завершены" }
+                            .onFailure { status = it.message ?: "Не удалось запустить тесты" }
+                        busy = false
+                    }
+                }) { Text("Запустить") }
+            },
+            dismissButton = { TextButton(onClick = { pendingTest = null }) { Text("Отмена") } },
+        )
+    }
+}
