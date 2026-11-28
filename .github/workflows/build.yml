@@ -51,7 +51,8 @@ jobs:
       - name: Verify NexaDev branding and agent extension
         working-directory: upstream
         run: |
-          python3 - <<'PY'
+          set -euxo pipefail
+          python3 - <<'PY' > validation.log 2>&1
           import json
           from pathlib import Path
           app = Path("services/mobile/app/src/main")
@@ -68,6 +69,14 @@ jobs:
           assert 'com.nexadev.studio' in gradle
           print("Branding and NexaDev AI extension checks passed.")
           PY
+          cat validation.log
+      - name: Upload validation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexadev-validation-diagnostics
+          path: upstream/validation.log
+          if-no-files-found: ignore
       - name: Run unit tests
         working-directory: upstream/services/mobile
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
