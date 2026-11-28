@@ -71,8 +71,9 @@ automated tests, and device-level verification exist.
 - [ ] Device tests for auth expiry, rejected push, merge conflict and offline recovery
 
 ### 6. Deploy and package
-- [ ] User-approved deployment integrations for Vercel and Cloudflare Pages
-- [ ] Secret handling and preview/production environment separation
+- [x] Initial Vercel preview/production and Cloudflare Pages preview/production CLI commands with exact typed confirmation and workspace-bounded output directories
+- [ ] Android Keystore-backed provider credentials; current CLI auth state remains in the Linux home directory
+- [ ] Live deployment tests, project linking, secret handling and preview/production environment verification
 - [ ] Export static build and deployment logs
 - [ ] Android APK/AAB export guidance or build pipeline with signing kept user-controlled
 
