@@ -20,7 +20,8 @@ This is a staged engineering project, not a claim that every PolyDev feature alr
 - [ ] First boot: reliable Linux bootstrap, Node.js/npm environment preset
 - [ ] AI coding agent: project indexing, plan approval, multi-file tools, diff review,
       command execution, log-driven repair and undo/history
-- [ ] Live web preview: local dev-server process manager, ports, logs and WebView preview
+- [x] Initial local dev-server process manager and API request workbench (opt-in extensions; limited first version)
+- [ ] Embedded WebView preview, process lifecycle recovery, API collections and encrypted environment profiles
 - [ ] GitHub sign-in/clone/push and credential-safe Git operations
 - [ ] Project templates for React, Vue, Svelte, Next.js, backend APIs and plain web
 - [ ] API tester and environment-variable management
