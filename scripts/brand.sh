@@ -71,6 +71,14 @@ for file in target.rglob("*"):
         text = text.replace('"publisher": "easyide"', '"publisher": "nexadev"')
         text = text.replace("claude CLI when the environment has it, otherwise a documented echo agent", "configured command-line AI agent")
         file.write_text(text)
+# Package NexaDev's starter-project extension alongside the branded AI extension.
+templates_source = Path("extensions/nexadev.templates")
+templates_target = APP / "src/main/assets/extensions/nexadev.templates"
+if not templates_source.is_dir():
+    raise SystemExit(f"Missing NexaDev templates source: {templates_source}")
+if templates_target.exists():
+    raise SystemExit(f"Refusing to overwrite existing templates extension: {templates_target}")
+copytree(templates_source, templates_target)
 # Never present the upstream echo fallback as a working AI model.
 send = target / "bin/send.sh"
 send_text = send.read_text()
