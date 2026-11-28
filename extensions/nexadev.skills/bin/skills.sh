@@ -60,7 +60,7 @@ case "$action" in
     valid_name "$name" || { echo "Invalid Skill name; use lowercase letters, digits and hyphens (max 48)." >&2; exit 2; }
     [ -n "$description" ] && [ "${#description}" -le 1024 ] || { echo "Description must be 1..1024 characters." >&2; exit 2; }
     case "$description" in *\"*|*\\*) echo "Description cannot contain quotes or backslashes." >&2; exit 2 ;; esac
-    if printf "%s" "$description" | LC_ALL=C grep "[[:cntrl:]]" >/dev/null 2>&1; then echo "Description must be a single line." >&2; exit 2; fi
+    if [ "$(printf "%s" "$description" | wc -l)" -gt 0 ] || printf "%s" "$description" | LC_ALL=C grep "[[:cntrl:]]" >/dev/null 2>&1; then echo "Description must be a single line without control characters." >&2; exit 2; fi
     root=$(scope_dir "$scope")
     target="$root/$name"
     [ ! -e "$target" ] || { echo "Skill already exists; refusing to overwrite it." >&2; exit 3; }
