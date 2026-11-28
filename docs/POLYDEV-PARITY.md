@@ -51,7 +51,8 @@ automated tests, and device-level verification exist.
 
 ### 3. Web preview and dev-server manager
 - [x] Initial start/stop/status/log process manager with PID and log tracking
-- [ ] Reliable process-tree ownership, port collision detection and automatic cleanup
+- [x] Startup listener verification, port-collision checks and process-group termination when setsid is available (Linux smoke-tested)
+- [ ] Android app lifecycle cleanup, background recovery and device-level descendant-process tests
 - [ ] Local WebView preview with reload, viewport controls and error console
 - [ ] Hot reload where the selected framework supports it
 - [ ] Tests for app backgrounding, process death and cleanup
