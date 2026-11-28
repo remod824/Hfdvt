@@ -3,47 +3,56 @@
 An independently branded Android development environment built from the open-source
 [easyIDE](https://github.com/ravibh5522/easyIDE) project.
 
-## Why this foundation
+## Foundation
 
-The previous NexaDev prototype was a small WebView shell. It did not contain a real
-Linux environment or a complete native editor. easyIDE is a much stronger starting
-point: on-device Ubuntu via PRoot, a PTY terminal, project/file explorer, tabbed editor,
-syntax highlighting, language servers, Git UI, themes and extension packs.
+The Android app is based on easyIDE: on-device Ubuntu via PRoot, a PTY terminal,
+project/file explorer, tabbed editor, syntax highlighting, language servers, Git UI,
+themes and declarative extension packs. PRoot is a Linux userland, not a security
+boundary.
 
-## PolyDev parity roadmap
+## Current NexaDev additions
 
-This is a staged engineering project, not a claim that every PolyDev feature already exists.
+- Reproducible upstream checkout pinned to a fixed commit, NexaDev package ID, app label
+  and original launcher icon.
+- Go toolchain preset and project templates for HTML/CSS/JS, React/Vite, Vue/Vite,
+  Svelte/Vite, Next.js, Express, NestJS and Go.
+- API Workbench with HTTP methods, multi-line headers, query parameters, bounded and
+  formatted JSON responses, and local history that excludes query values, headers and bodies.
+- Preview process manager with listener verification, port-collision checks, process-group
+  cleanup and PID-reuse protection.
+- Vercel and Cloudflare Pages deployment commands with exact typed confirmation and
+  workspace-bounded output directories.
+- Initial NexaDev Skills Manager for project/user-scoped Markdown Skills.
+- Initial MCP configuration registry for project-local `.mcp.json` entries. It writes
+  configuration only; it is not an MCP client/runtime.
+- Project-level AI instructions and a CLI-based agent sample. It is not yet a full
+  integrated AI coding agent and requires a separately configured provider/CLI.
 
-- [x] Dedicated NexaDev build repository and reproducible upstream checkout
-- [x] NexaDev package ID, app label and original launcher icon in the build patch
-- [x] CI unit-test and APK-build workflow
-- [x] Linux runtime presets for Ubuntu + Node.js/npm and Python/pip, plus NexaDev Ubuntu + Go
-- [ ] First boot: progress, retry, integrity checks, recovery and device verification
-- [ ] AI coding agent: project indexing, plan approval, multi-file tools, diff review,
-      command execution, log-driven repair and undo/history
-- [ ] Embedded WebView preview, process lifecycle recovery, API collections and encrypted environment profiles
-- [x] Git remote clone/fetch/pull/push and Android Keystore-backed host-token storage (GitHub PAT supported)
-- [ ] GitHub OAuth flow, merge-conflict editor and device-tested credential recovery
-- [x] Initial project templates for HTML, React, Vue, Svelte, Next.js, Express, NestJS and Go (limited first version)
-- [x] Initial API request tool, local preview process manager and user-approved Vercel / Cloudflare CLI deployment (limited first versions)
-- [x] Project-level AI instructions, a Claude Code Skill and a review-before-activation MCP example
-- [ ] Full API collections, encrypted environment profiles and built-in MCP runtime
-- [x] Initial Vercel / Cloudflare Pages CLI deployment commands with exact user confirmation (encrypted auth and live deployment tests remain open)
-- [ ] MCP servers, project skills and delegated review/test agents
-- [ ] Device testing, regression suite, accessibility and performance checks
+## Remaining work
 
-A feature is not marked complete until it is implemented and tested. No zero-bug claim is made.
+- First-run runtime progress, integrity checks, recovery/upgrade controls and arm64 device verification.
+- Integrated AI provider settings with Android Keystore secrets, project-aware tools,
+  plan/approval flow, multi-file diff review, undo/checkpoints, streaming and cancellation.
+- Embedded WebView preview, hot reload UI, Android lifecycle cleanup and device testing.
+- API request collections, import/export, encrypted environment profiles and repeatable tests.
+- GitHub OAuth/device flow, merge-conflict editor and credential-recovery device tests.
+- Native MCP transport/runtime, tool discovery, per-tool approval prompts and runtime allowlists.
+- Skills registry/import-export, version history/rollback and per-agent scope grants.
+- Accessibility, localization, low-memory, crash recovery, backup/restore and migration tests.
+
+See [the parity tracker](docs/POLYDEV-PARITY.md) for implementation status and release gates.
+A feature is not marked complete until code, automated tests and device verification exist.
+No zero-bug claim is made.
 
 ## Build and verification
 
-GitHub Actions checks out the pinned upstream branch, applies the NexaDev branding patch,
-runs repository and extension checks, Android unit tests and Android lint. APK compilation
-is deliberately gated and will remain skipped until the parity checklist and device tests
-are complete and the repository variable NEXADEV_RELEASE_READY is explicitly set to true.
+GitHub Actions checks the build recipe and extensions, runs smoke tests, Android unit tests
+and Android lint. APK compilation is gated and remains skipped until parity and device
+checks are complete and the repository variable `NEXADEV_RELEASE_READY` is explicitly set
+to `true`.
 
 ## Upstream and licensing
 
-The Android app is based on easyIDE, licensed under **AGPL-3.0**. Its third-party
-components have separate licenses; see `THIRD-PARTY-NOTICES.md` in the build artifact.
-The branding patch and this build recipe are also released under AGPL-3.0.
-The upstream source and its history remain at https://github.com/ravibh5522/easyIDE.
+The Android app is based on easyIDE, licensed under **AGPL-3.0**. Third-party components
+have separate licenses; see `THIRD-PARTY-NOTICES.md` in the build artifact. The branding
+patch and build recipe are also released under AGPL-3.0.
