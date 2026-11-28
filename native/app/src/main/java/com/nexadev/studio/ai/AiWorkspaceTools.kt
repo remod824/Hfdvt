@@ -40,6 +40,7 @@ class AiWorkspaceTools(workspace: File) {
 
     fun readFile(path: String): String {
         val file = resolve(path)
+        require(!isSensitive(file.name)) { "Sensitive files are not available to the AI agent" }
         require(file.isFile) { "File does not exist" }
         require(file.length() <= MAX_FILE_BYTES) { "File is too large to read" }
         return file.readText(Charsets.UTF_8)
@@ -52,7 +53,9 @@ class AiWorkspaceTools(workspace: File) {
         var scannedFiles = 0
         root.walkTopDown().onEnter { directory ->
             directory == root || (!directory.isHidden && directory.name !in IGNORED_DIRS)
-        }.filter { it.isFile && !it.isHidden && it.length() <= MAX_FILE_BYTES }
+        }.filter { it.isFile && !it.isHidden && !Files.isSymbolicLink(it.toPath()) &&
+                it.canonicalFile.path.startsWith(root.path + File.separator) &&
+                !isSensitive(it.name) && it.length() <= MAX_FILE_BYTES }
             .forEach { file ->
                 if (results.size >= maxMatches || scannedFiles >= MAX_SCANNED_FILES) return@forEach
                 scannedFiles++
@@ -69,6 +72,7 @@ class AiWorkspaceTools(workspace: File) {
     fun proposeWrite(path: String, content: String): ProposedChange {
         require(content.toByteArray(Charsets.UTF_8).size <= MAX_FILE_BYTES) { "Proposed file is too large" }
         val file = resolve(path)
+        require(!isSensitive(file.name)) { "Sensitive files cannot be modified by the AI agent" }
         val before = if (file.exists()) {
             require(file.isFile && file.length() <= MAX_FILE_BYTES) { "Target is not a supported regular file" }
             file.readBytes()
@@ -128,6 +132,14 @@ class AiWorkspaceTools(workspace: File) {
         return canonical
     }
 
+    private fun isSensitive(name: String): Boolean {
+        val lower = name.lowercase()
+        return lower.startsWith(".env") || lower in SENSITIVE_NAMES ||
+            lower.endsWith(".pem") || lower.endsWith(".p12") || lower.endsWith(".pfx") ||
+            lower.endsWith(".jks") || lower.endsWith(".keystore") ||
+            lower.endsWith(".key") || lower.endsWith(".secret")
+    }
+
     private fun isInside(file: File): Boolean =
         file == root || file.path.startsWith(root.path + File.separator)
 
@@ -163,6 +175,8 @@ class AiWorkspaceTools(workspace: File) {
         const val MAX_SCANNED_FILES = 5000
         const val MAX_LINE_CHARS = 1000
         const val MAX_DIFF_CHARS = 64 * 1024
-        val IGNORED_DIRS = setOf(".git", "node_modules", ".gradle", "build", ".idea")
+        val IGNORED_DIRS = setOf(".git", ".ssh", ".npm", ".gradle", "node_modules", "build", ".idea")
+        val SENSITIVE_NAMES = setOf("id_rsa", "id_ed25519", "credentials", "credentials.json",
+            "secrets.json", "local.properties", ".npmrc", ".pypirc", "gradle.properties")
     }
 }
