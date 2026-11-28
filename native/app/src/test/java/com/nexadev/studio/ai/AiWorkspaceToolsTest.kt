@@ -1,0 +1,64 @@
+package com.nexadev.studio.ai
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.nio.file.Files
+
+class AiWorkspaceToolsTest {
+    @Test fun writeRequiresApprovalAndCanBeUndone() {
+        val root = Files.createTempDirectory("nexadev-workspace").toFile()
+        try {
+            val file = root.resolve("src/main.kt").apply { parentFile.mkdirs(); writeText("old") }
+            val tools = AiWorkspaceTools(root)
+            val proposal = tools.proposeWrite("src/main.kt", "new")
+            assertEquals("old", file.readText())
+            assertTrue(proposal.diff.contains("-old"))
+            val applied = tools.approve(proposal.id)
+            assertEquals("new", file.readText())
+            tools.undo(applied)
+            assertEquals("old", file.readText())
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test fun rejectsTraversalAndSymlinkEscape() {
+        val root = Files.createTempDirectory("nexadev-workspace").toFile()
+        val outside = Files.createTempDirectory("nexadev-outside").toFile()
+        try {
+            val tools = AiWorkspaceTools(root)
+            assertThrows(IllegalArgumentException::class.java) { tools.readFile("../outside.txt") }
+            val link = root.resolve("escape")
+            Files.createSymbolicLink(link.toPath(), outside.toPath())
+            assertThrows(IllegalArgumentException::class.java) { tools.proposeWrite("escape/pwn.txt", "x") }
+            assertFalse(outside.resolve("pwn.txt").exists())
+        } finally { root.deleteRecursively(); outside.deleteRecursively() }
+    }
+
+    @Test fun detectsConcurrentEditsBeforeApprovalAndUndo() {
+        val root = Files.createTempDirectory("nexadev-workspace").toFile()
+        try {
+            val file = root.resolve("file.txt").apply { writeText("initial") }
+            val tools = AiWorkspaceTools(root)
+            val proposal = tools.proposeWrite("file.txt", "proposed")
+            file.writeText("external")
+            assertThrows(IllegalArgumentException::class.java) { tools.approve(proposal.id) }
+            assertEquals("external", file.readText())
+            val next = tools.proposeWrite("file.txt", "tool")
+            val applied = tools.approve(next.id)
+            file.writeText("newer")
+            assertThrows(IllegalArgumentException::class.java) { tools.undo(applied) }
+            assertEquals("newer", file.readText())
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test fun searchReturnsWorkspaceRelativeMatches() {
+        val root = Files.createTempDirectory("nexadev-workspace").toFile()
+        try {
+            root.resolve("src").mkdirs()
+            root.resolve("src/App.kt").writeText("fun main() = Unit\n// marker")
+            val results = AiWorkspaceTools(root).searchFiles("marker")
+            assertEquals(1, results.size)
+            assertEquals("src/App.kt", results.single().path)
+            assertEquals(2, results.single().line)
+        } finally { root.deleteRecursively() }
+    }
+}
