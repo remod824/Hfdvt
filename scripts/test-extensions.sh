@@ -9,6 +9,21 @@ trap 'rm -rf "$TMP"' EXIT
 sh -n "$API"
 sh -n "$HISTORY"
 sh -n "$PREVIEW"
+python3 - "$ROOT/extensions/nexadev.api-workbench/package.json" <<'PYMANIFEST'
+import json, sys
+p=json.load(open(sys.argv[1], encoding="utf-8"))
+steps=p["easyide"]["actions"]["nexadev.api.send"]["steps"]
+assert steps[0]["id"] == "method"
+assert steps[1]["id"] == "url"
+assert steps[2]["id"] == "headers"
+assert steps[3]["id"] == "query"
+assert steps[4]["id"] == "body"
+assert "command" not in steps[4], "input box must not execute a shell command"
+run=steps[5]
+assert run["type"] == "sandboxExec"
+assert run["command"][-1] == "${input:query}", "query parameters must reach request.sh"
+assert run["command"][-2] == "${input:body}", "request body must reach request.sh"
+PYMANIFEST
 mkdir -p "$TMP/fakebin" "$TMP/home"
 cat > "$TMP/fakebin/curl" <<'SH'
 #!/bin/sh
