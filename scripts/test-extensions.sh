@@ -15,6 +15,8 @@ cat > "$TMP/fakebin/curl" <<'SH'
 [ "${FAKE_CURL_FAIL:-0}" = 1 ] && exit 7
 headers=
 body=
+args_file=${FAKE_ARGS:-/dev/null}
+printf '%s\\n' "$@" > "$args_file"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --dump-header) headers=$2; shift 2 ;;
@@ -32,8 +34,9 @@ SH
 chmod +x "$TMP/fakebin/curl"
 REAL_PATH="$PATH"
 export HOME="$TMP/home"
-FAKE_CAPTURE="$TMP/captured-headers" FAKE_QUERY="$TMP/captured-query" PATH="$TMP/fakebin:$PATH" sh "$API" GET 'https://example.com?token=do-not-store' $'Accept: application/json\nX-Test: yes' "" $'page=2\nfilter=hello world' > "$TMP/response"
+FAKE_ARGS="$TMP/fake-args" FAKE_CAPTURE="$TMP/captured-headers" FAKE_QUERY="$TMP/captured-query" PATH="$TMP/fakebin:$PATH" sh "$API" GET 'https://example.com?token=do-not-store' $'Accept: application/json\nX-Test: yes' "" $'page=2\nfilter=hello world' > "$TMP/response"
 grep -q 'HTTP_STATUS=200' "$TMP/response"
+if grep -q -- '--location' "$TMP/fake-args"; then echo "HTTP client follows redirects and may forward custom credentials" >&2; exit 1; fi
 grep -q 'Content-Type: application/json' "$TMP/response"
 grep -q 'Set-Cookie: \[REDACTED\]' "$TMP/response"
 grep -q 'Authorization: \[REDACTED\]' "$TMP/response"
