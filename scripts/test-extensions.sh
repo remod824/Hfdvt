@@ -10,6 +10,7 @@ sh -n "$PREVIEW"
 mkdir -p "$TMP/fakebin"
 cat > "$TMP/fakebin/curl" <<'SH'
 #!/bin/sh
+[ "${FAKE_CURL_FAIL:-0}" = 1 ] && exit 7
 headers=
 body=
 while [ "$#" -gt 0 ]; do
@@ -37,6 +38,13 @@ fi
 if PATH="$TMP/fakebin:$REAL_PATH" sh "$API" GET file:///etc/passwd "" "" >/dev/null 2>&1; then
   echo "non-HTTP URL was accepted" >&2
   exit 1
+fi
+if FAKE_CURL_FAIL=1 PATH="$TMP/fakebin:$REAL_PATH" sh "$API" GET https://example.com "" "" >/dev/null 2>&1; then
+  echo "curl network failure was reported as success" >&2
+  exit 1
+else
+  code=$?
+  [ "$code" = 7 ] || { echo "curl exit code was not propagated: $code" >&2; exit 1; }
 fi
 if sh "$PREVIEW" start 80 'echo unsafe' >/dev/null 2>&1; then
   echo "privileged/invalid preview port was accepted" >&2
