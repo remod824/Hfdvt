@@ -1,7 +1,9 @@
 #!/bin/sh
 set -eu
 action=${1:-show}
-file="${HOME:-/tmp}/.nexadev/api-history.tsv"
+state_dir="${HOME:-/tmp}/.nexadev"
+[ ! -L "$state_dir" ] || { echo "Refusing to use a symlinked NexaDev state directory." >&2; exit 2; }
+file="$state_dir/api-history.tsv"
 case "$action" in
   show)
     if [ ! -s "$file" ]; then echo "No API request history yet."; exit 0; fi

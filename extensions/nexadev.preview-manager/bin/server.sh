@@ -3,7 +3,9 @@
 set -eu
 action=${1:-}
 port=${2:-}
-base="${HOME:-/tmp}/.nexadev/servers"
+state_dir="${HOME:-/tmp}/.nexadev"
+base="$state_dir/servers"
+[ ! -L "$state_dir" ] && [ ! -L "$base" ] || { echo "Refusing to use a symlinked NexaDev server state directory." >&2; exit 2; }
 mkdir -p "$base"
 valid_port() { case "$1" in ''|*[!0-9]*) return 1;; esac; [ "$1" -ge 1024 ] && [ "$1" -le 65535 ]; }
 process_start() {

@@ -32,7 +32,11 @@ def skill_dir(scope, name):
     if not NAME_RE.fullmatch(name):
         fail("Invalid Skill name.")
     root = root_for(scope)
+    if root.parent.is_symlink() or root.is_symlink():
+        fail("Refusing to use a symlinked Skill storage directory.")
     root.mkdir(parents=True, exist_ok=True)
+    if root.parent.is_symlink() or root.is_symlink():
+        fail("Refusing to use a symlinked Skill storage directory.")
     target = root / name
     if target.is_symlink():
         fail("Refusing to follow a Skill symlink.")

@@ -3,10 +3,13 @@ set -eu
 action=${1:-list}
 scope_dir() {
   case "$1" in
-    project) printf '%s\n' "$PWD/.claude/skills" ;;
-    user) printf '%s\n' "${HOME:-/tmp}/.claude/skills" ;;
+    project) root="$PWD/.claude/skills" ;;
+    user) root="${HOME:-/tmp}/.claude/skills" ;;
     *) echo "Scope must be project or user" >&2; exit 2 ;;
   esac
+  parent=$(dirname "$root")
+  [ ! -L "$parent" ] && [ ! -L "$root" ] || { echo "Refusing to use a symlinked Skill storage directory." >&2; exit 2; }
+  printf '%s\n' "$root"
 }
 valid_name() {
   case "$1" in ''|*[!a-z0-9-]*|-*|*-) return 1 ;; esac
@@ -46,7 +49,7 @@ case "$action" in
   list)
     found=0
     for root in "$PWD/.claude/skills" "${HOME:-/tmp}/.claude/skills"; do
-      [ -d "$root" ] || continue
+      [ -d "$root" ] && [ ! -L "$root" ] && [ ! -L "$(dirname "$root")" ] || continue
       for file in "$root"/*/SKILL.md; do
         [ -f "$file" ] || continue
         found=1
@@ -110,6 +113,7 @@ EOF
     root=$(scope_dir "$scope")
     target="$root/$name"
     case "$target" in "$root"/*) ;; *) echo "Invalid target." >&2; exit 2 ;; esac
+    [ ! -L "$target" ] || { echo "Refusing to remove a symlinked Skill." >&2; exit 2; }
     [ -f "$target/SKILL.md" ] || { echo "Skill not found." >&2; exit 1; }
     rm -rf "$target"
     echo "Removed $scope Skill: $name"

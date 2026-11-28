@@ -71,4 +71,16 @@ test ! -e "$TMP/escaped"
 
 sh "$SKILLS" remove project review-pr "REMOVE SKILL" >/dev/null
 sh "$SKILLS" remove user shared-rules "REMOVE SKILL" >/dev/null
+rm -rf .claude
+mkdir -p "$TMP/skill-outside"
+ln -s "$TMP/skill-outside" .claude
+if sh "$SKILLS" create project escaped "Must not write outside the project." >/dev/null 2>&1; then
+  echo "Skill manager followed a symlinked .claude directory" >&2
+  exit 1
+fi
+if python3 "$ROOT/extensions/nexadev.skills/bin/skill_archive.py" snapshot project review-pr >/dev/null 2>&1; then
+  echo "Skill archive manager followed a symlinked .claude directory" >&2
+  exit 1
+fi
+test ! -e "$TMP/skill-outside/skills/escaped"
 echo "Skills manager smoke tests passed."

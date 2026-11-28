@@ -6,6 +6,8 @@ url=${2:-}
 headers=${3:-}
 body=${4:-}
 query=${5:-}
+state_dir="${HOME:-/tmp}/.nexadev"
+[ ! -L "$state_dir" ] || { echo "Refusing to use a symlinked NexaDev state directory." >&2; exit 2; }
 case "$method" in GET|POST|PUT|PATCH|DELETE|HEAD) ;; *) echo "Unsupported HTTP method" >&2; exit 2 ;; esac
 case "$url" in http://*|https://*) ;; *) echo "URL must start with http:// or https://" >&2; exit 2 ;; esac
 authority=$(printf "%s" "$url" | sed -E 's#^https?://([^/?]*).*#\1#')

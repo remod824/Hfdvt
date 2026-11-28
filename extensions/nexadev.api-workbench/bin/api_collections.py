@@ -51,6 +51,8 @@ def validate(item):
 
 
 def read_all():
+    if ROOT.parent.is_symlink() or ROOT.is_symlink():
+        fail("Refusing to use a symlinked API collection directory.")
     if not ROOT.exists():
         return {}
     if ROOT.is_symlink() or not ROOT.is_dir():
@@ -70,8 +72,10 @@ def read_all():
 
 
 def write_all(items):
+    if ROOT.parent.is_symlink() or ROOT.is_symlink():
+        fail("Refusing to use a symlinked API collection directory.")
     ROOT.mkdir(parents=True, exist_ok=True)
-    if ROOT.is_symlink():
+    if ROOT.parent.is_symlink() or ROOT.is_symlink():
         fail("Collection directory cannot be a symlink.")
     for name, item in items.items():
         target = ROOT / f"{name}.json"

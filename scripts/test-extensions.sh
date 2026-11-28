@@ -125,5 +125,25 @@ if sh "$COLLECTIONS" delete health WRONG >/dev/null 2>&1; then
   echo "collection delete accepted missing confirmation" >&2
   exit 1
 fi
-
+mkdir -p "$TMP/linked-home/outside"
+ln -s "$TMP/linked-home/outside" "$TMP/linked-home/.nexadev"
+if HOME="$TMP/linked-home" sh "$COLLECTIONS" save escaped GET https://example.com 200 ok >/dev/null 2>&1; then
+  echo "API collections followed a symlinked state directory" >&2
+  exit 1
+fi
+if HOME="$TMP/linked-home" PATH="$TMP/fakebin:$REAL_PATH" sh "$API" GET https://example.com "" "" >/dev/null 2>&1; then
+  echo "API request client followed a symlinked state directory" >&2
+  exit 1
+fi
+if HOME="$TMP/linked-home" sh "$HISTORY" clear "CLEAR API HISTORY" >/dev/null 2>&1; then
+  echo "API history followed a symlinked state directory" >&2
+  exit 1
+fi
+if HOME="$TMP/linked-home" sh "$PREVIEW" status >/dev/null 2>&1; then
+  echo "Preview manager followed a symlinked state directory" >&2
+  exit 1
+fi
+test ! -e "$TMP/linked-home/outside/api-collections"
+test ! -e "$TMP/linked-home/outside/api-history.tsv"
+test ! -e "$TMP/linked-home/outside/servers"
 echo "API request/history/collections/query and preview-manager smoke tests passed."
