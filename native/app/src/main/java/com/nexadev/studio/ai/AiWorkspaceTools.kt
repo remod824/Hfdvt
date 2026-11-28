@@ -61,7 +61,7 @@ class AiWorkspaceTools(workspace: File) {
                 if (results.size >= maxMatches || scannedFiles >= MAX_SCANNED_FILES ||
                     scannedBytes + file.length() > MAX_TOTAL_SCAN_BYTES) return@forEach
                 scannedFiles++
-                scannedBytes += it.length()
+                scannedBytes += file.length()
                 val relative = file.relativeTo(root).invariantSeparatorsPath
                 runCatching { file.readLines(Charsets.UTF_8) }.getOrNull()?.forEachIndexed { index, line ->
                     if (results.size < maxMatches && line.contains(query, ignoreCase = true)) {
