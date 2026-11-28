@@ -35,6 +35,7 @@ automated tests, and device-level verification exist.
 - [x] Initial API Workbench extension: HTTP methods, URL, one optional header/body, status, response headers, elapsed time and bounded response body; secrets are not persisted.
 - [x] Initial Preview Server Manager extension: explicit start/status/stop/log commands with PID/log tracking, listening-port verification, collision detection and process-group cleanup (automated smoke tests added).
 - [x] Project AI scaffold: AGENTS.md, a Claude Code Skill and a review-before-activation MCP filesystem example; this is project configuration scaffolding, not an MCP runtime.
+- [x] Initial NexaDev Skills Manager: project/user-scoped Markdown Skill create/list/validate/remove with semver metadata and explicit removal confirmation; registry browsing, import/export, version history and per-agent grants remain open.
 - [ ] Framework install/build/launch/reopen smoke tests on arm64 Android; error recovery and offline handling
 - [ ] Preview manager: embedded WebView, hot reload UI, port verification, process-tree cleanup and lifecycle/device tests
 - [x] Isolated smoke tests for all eight template launchers and safe AI-config scaffold creation (mocked package managers; not real dependency installs)
@@ -51,7 +52,7 @@ automated tests, and device-level verification exist.
 
 ### 3. Web preview and dev-server manager
 - [x] Initial start/stop/status/log process manager with PID and log tracking
-- [x] Startup listener verification, port-collision checks and process-group termination when setsid is available (Linux smoke-tested)
+- [x] Startup listener verification, port-collision checks, process-group termination when setsid is available, and `/proc` start-time PID identity checks to avoid signalling a reused PID (Linux smoke-tested)
 - [ ] Android app lifecycle cleanup, background recovery and device-level descendant-process tests
 - [ ] Local WebView preview with reload, viewport controls and error console
 - [ ] Hot reload where the selected framework supports it
@@ -60,7 +61,7 @@ automated tests, and device-level verification exist.
 ### 4. API workbench
 - [x] HTTP methods, URL, one optional header and text/JSON body in the initial extension
 - [x] Response status, headers, elapsed time and bounded body output
-- [x] Query-parameter editor, multi-header editor, formatted JSON viewer and privacy-preserving request history
+- [x] Query-parameter editor, multi-header editor, formatted JSON viewer and privacy-preserving request history; sensitive headers/body are passed via temporary curl config/files, not curl argv
 - [ ] Saved request collections, import/export and repeatable request tests
 - [ ] Android Keystore-backed environment profiles with encrypted secrets, UI-managed secret references and full log redaction
 - [ ] Import/export collections and repeatable request tests
@@ -82,7 +83,8 @@ automated tests, and device-level verification exist.
 ### 7. Extensibility and quality
 - [ ] MCP server registry with permission prompts and tool allowlists
 - [x] Project-level AGENTS.md and Claude Code Skill starter with reviewable safety instructions
-- [ ] Native Skills manager with versioning, scope controls and validation
+- [x] Initial native Skills Manager extension with project/user scope, create/list/validate/remove and semver metadata
+- [ ] Skills registry/import/export, version history/rollback, per-agent scope grants and device-level validation
 - [ ] Optional reviewer/test agents with bounded tool permissions
 - [ ] Accessibility, localization, low-memory and small-screen regression tests
 - [ ] Crash recovery, backup/restore and migration tests
