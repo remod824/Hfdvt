@@ -1,0 +1,121 @@
+package com.nexadev.studio.ai
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.URI
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/** Provider credentials are encrypted at rest; plaintext keys never enter the Linux workspace. */
+data class AiProviderProfile(
+    val id: String,
+    val name: String,
+    val baseUrl: String,
+)
+
+class AiProviderVault(context: Context) {
+    private val file = File(context.noBackupFilesDir, "nexadev-ai-providers.bin")
+    private val lock = Any()
+
+    fun profiles(): List<AiProviderProfile> = synchronized(lock) {
+        readAll().map { AiProviderProfile(it.id, it.name, it.baseUrl) }.sortedBy { it.name.lowercase() }
+    }
+
+    fun save(id: String, name: String, baseUrl: String, apiKey: String): Boolean = synchronized(lock) {
+        val normalizedId = id.trim().lowercase()
+        val normalizedName = name.trim()
+        val normalizedUrl = normalizeBaseUrl(baseUrl) ?: return false
+        if (!ID.matches(normalizedId) || normalizedName.isBlank() || normalizedName.length > 64 ||
+            normalizedName.any { it.isISOControl() } || apiKey.isBlank() || apiKey.length > 8192 ||
+            apiKey.any { it.isISOControl() }) return false
+        val current = readAll().filterNot { it.id == normalizedId }.toMutableList()
+        current += Entry(normalizedId, normalizedName, normalizedUrl, apiKey)
+        writeAll(current)
+        true
+    }
+
+    fun apiKeyFor(id: String): String? = synchronized(lock) {
+        readAll().firstOrNull { it.id == id.trim().lowercase() }?.apiKey
+    }
+
+    fun delete(id: String) = synchronized(lock) {
+        writeAll(readAll().filterNot { it.id == id.trim().lowercase() })
+    }
+
+    private data class Entry(val id: String, val name: String, val baseUrl: String, val apiKey: String)
+
+    private fun readAll(): List<Entry> {
+        if (!file.isFile) return emptyList()
+        return runCatching {
+            val raw = file.readBytes()
+            require(raw.size > IV_BYTES)
+            val cipher = Cipher.getInstance(TRANSFORMATION).apply {
+                init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, raw, 0, IV_BYTES))
+            }
+            val json = JSONArray(cipher.doFinal(raw, IV_BYTES, raw.size - IV_BYTES).decodeToString())
+            buildList {
+                for (i in 0 until json.length()) {
+                    val item = json.getJSONObject(i)
+                    add(Entry(item.getString("id"), item.getString("name"), item.getString("baseUrl"), item.getString("apiKey")))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun writeAll(entries: List<Entry>) {
+        val json = JSONArray()
+        entries.forEach { entry ->
+            json.put(JSONObject().put("id", entry.id).put("name", entry.name)
+                .put("baseUrl", entry.baseUrl).put("apiKey", entry.apiKey))
+        }
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
+        val encrypted = cipher.iv + cipher.doFinal(json.toString().encodeToByteArray())
+        val temp = File(file.parentFile, "${file.name}.tmp")
+        temp.writeBytes(encrypted)
+        if (!temp.renameTo(file)) {
+            temp.delete()
+            error("Could not atomically save AI provider credentials")
+        }
+    }
+
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+        (store.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
+            init(KeyGenParameterSpec.Builder(KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .build())
+        }.generateKey()
+    }
+
+    companion object {
+        private val ID = Regex("[a-z0-9][a-z0-9._-]{0,47}")
+        private const val KEYSTORE = "AndroidKeyStore"
+        private const val KEY_ALIAS = "com.nexadev.studio.ai.providers"
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val IV_BYTES = 12
+        private const val TAG_BITS = 128
+
+        /** Only HTTPS endpoints are accepted, except loopback for an on-device gateway. */
+        fun normalizeBaseUrl(value: String): String? = runCatching {
+            val uri = URI(value.trim())
+            val scheme = uri.scheme?.lowercase()
+            val host = uri.host?.lowercase() ?: return null
+            val loopback = host == "localhost" || host == "127.0.0.1" || host == "::1"
+            if ((scheme != "https" && !(scheme == "http" && loopback)) ||
+                uri.userInfo != null || uri.query != null || uri.fragment != null ||
+                uri.rawPath?.contains("..") == true || uri.port !in -1..65535) return null
+            val path = (uri.rawPath ?: "").trimEnd('/')
+            URI(scheme, null, host, uri.port, path, null, null).toASCIIString().trimEnd('/')
+        }.getOrNull()
+    }
+}
