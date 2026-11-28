@@ -31,6 +31,7 @@ class AiCommandRunner(
 
     suspend fun run(task: TestTask): Result = withContext(Dispatchers.IO) {
         require(task in availableTasks()) { "This test task is not available for the active project" }
+        require(linux.isReady(environmentId)) { "Linux runtime is not installed for this project" }
         val output = StringBuilder()
         var timedOut = false
         val process = linux.start(task.command, environmentId, projectRoot)
