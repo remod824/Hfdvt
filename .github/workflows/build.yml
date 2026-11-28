@@ -40,7 +40,14 @@ jobs:
       - name: Set up Gradle caching
         uses: gradle/actions/setup-gradle@v4
       - name: Apply NexaDev branding
-        run: bash scripts/brand.sh upstream
+        run: bash -x scripts/brand.sh upstream 2>&1 | tee brand.log
+      - name: Upload branding diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexadev-branding-diagnostics
+          path: brand.log
+          if-no-files-found: ignore
       - name: Verify NexaDev branding and agent extension
         working-directory: upstream
         run: |
