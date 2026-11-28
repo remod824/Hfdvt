@@ -56,7 +56,7 @@ jobs:
           import json
           from pathlib import Path
           app = Path("services/mobile/app/src/main")
-          package = json.loads((app / "assets/extensions/easyide.nexadev-agent/package.json").read_text())
+          package = json.loads((app / "assets/extension-samples/nexadev.nexadev-agent/package.json").read_text())
           assert package["name"] == "nexadev-agent", package["name"]
           assert package["displayName"] == "NexaDev AI", package["displayName"]
           assert package["publisher"] == "nexadev", package["publisher"]
@@ -67,7 +67,7 @@ jobs:
           assert 'name="app_name">NexaDev Studio</string>' in strings
           gradle = Path("services/mobile/app/build.gradle.kts").read_text()
           assert 'com.nexadev.studio' in gradle
-          templates = Path("services/mobile/app/src/main/assets/extensions/nexadev.templates")
+          templates = Path("services/mobile/app/src/main/assets/extension-samples/nexadev.templates")
           template_manifest = json.loads((templates / "package.json").read_text())
           assert template_manifest["name"] == "nexadev.templates"
           assert len(template_manifest["contributes"]["commands"]) == 8
