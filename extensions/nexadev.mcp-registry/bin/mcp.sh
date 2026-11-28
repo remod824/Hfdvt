@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
-action=\${1:-list}
+action=${1:-list}
 file="$PWD/.mcp.json"
-valid_name() { case "$1" in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac; [ "\${#1}" -le 64 ]; }
+valid_name() { case "$1" in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac; [ "${#1}" -le 64 ]; }
 python_tool() {
   command -v python3 >/dev/null 2>&1 || { echo "Python 3 is required to manage MCP JSON safely." >&2; exit 127; }
 }
@@ -45,7 +45,7 @@ elif not servers:
 PY
     ;;
   add)
-    name=\${2:-}; command=\${3:-}; args=\${4:-[]}
+    name=${2:-}; command=${3:-}; args=${4:-[]}
     valid_name "$name" || { echo "Invalid MCP server name." >&2; exit 2; }
     [ -n "$command" ] || { echo "MCP executable command is required." >&2; exit 2; }
     case "$command" in *[[:cntrl:]]*) echo "Command must be a single line." >&2; exit 2 ;; esac
@@ -89,7 +89,7 @@ print(f"Added MCP server '{name}' to {p}. It has not been started.")
 PY
     ;;
   remove)
-    name=\${2:-}; confirm=\${3:-}
+    name=${2:-}; confirm=${3:-}
     valid_name "$name" || { echo "Invalid MCP server name." >&2; exit 2; }
     [ "$confirm" = "REMOVE MCP SERVER" ] || { echo "Confirmation phrase did not match; no change made." >&2; exit 2; }
     python_tool
