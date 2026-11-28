@@ -67,6 +67,8 @@ jobs:
           assert 'name="app_name">NexaDev Studio</string>' in strings
           gradle = Path("services/mobile/app/build.gradle.kts").read_text()
           assert 'com.nexadev.studio' in gradle
+          images = Path("services/mobile/app/src/main/java/dev/easyide/app/data/SandboxImages.kt").read_text()
+          assert 'id = "ubuntu-24.04-go"' in images and 'setupFor("golang-go")' in images
           templates = Path("services/mobile/app/src/main/assets/extension-samples/nexadev.templates")
           template_manifest = json.loads((templates / "package.json").read_text())
           assert template_manifest["name"] == "nexadev.templates"
