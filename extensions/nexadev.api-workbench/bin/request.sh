@@ -13,7 +13,7 @@ if printf '%s' "$url$header" | LC_ALL=C grep '[[:cntrl:]]' >/dev/null 2>&1; then
 fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-set -- --disable --silent --show-error --location --max-time 60 --request "$method" --dump-header "$tmp/headers" --output "$tmp/body" --write-out 'HTTP_STATUS=%{http_code}\nTOTAL_TIME_SECONDS=%{time_total}\n' "$url"
+set -- --disable --silent --show-error --location --proto '=http,https' --proto-redir '=http,https' --max-time 60 --max-filesize 1048576 --request "$method" --dump-header "$tmp/headers" --output "$tmp/body" --write-out 'HTTP_STATUS=%{http_code}\nTOTAL_TIME_SECONDS=%{time_total}\n' "$url"
 if [ -n "$header" ]; then set -- "$@" --header "$header"; fi
 if [ -n "$body" ] && [ "$method" != GET ] && [ "$method" != HEAD ]; then set -- "$@" --data-binary "$body"; fi
 if curl "$@" > "$tmp/meta"; then
