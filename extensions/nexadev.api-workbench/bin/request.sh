@@ -68,7 +68,7 @@ printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$method" "$saf
 echo "=== RESPONSE ==="
 cat "$tmp/meta"
 echo "=== HEADERS ==="
-sed -E 's/^([Ss]et-[Cc]ookie2?|[Cc]ookie2?|[Ww][Ww][Ww]-[Aa]uthenticate|[Pp]roxy-[Aa]uthenticate|[Aa]uthorization|[Pp]roxy-[Aa]uthorization|[Xx]-([Aa]pi|[Aa]uth|[Aa]ccess)-[Tt]oken):.*/\1: [REDACTED]/' "$tmp/headers"
+sed -E 's/^([Ss]et-[Cc]ookie2?|[Cc]ookie2?|[Ww][Ww][Ww]-[Aa]uthenticate|[Pp]roxy-[Aa]uthenticate|[Aa]uthorization|[Pp]roxy-[Aa]uthorization|[Xx]-([Aa][Pp][Ii]|[Aa][Uu][Tt][Hh]|[Aa][Cc][Cc][Ee][Ss][Ss])-[Tt]oken):.*/\1: [REDACTED]/' "$tmp/headers"
 echo "=== BODY (first 200 KB; JSON formatted when possible) ==="
 if command -v python3 >/dev/null 2>&1; then
   head -c 204800 "$tmp/body" | python3 -c 'import json,sys; data=sys.stdin.read(); print(json.dumps(json.loads(data), ensure_ascii=False, indent=2) if data.lstrip().startswith(("{","[")) else data)' 2>/dev/null || head -c 204800 "$tmp/body"
