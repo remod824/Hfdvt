@@ -1,16 +1,16 @@
 #!/bin/sh
 set -eu
-action=\${1:-list}
+action=${1:-list}
 scope_dir() {
   case "$1" in
     project) printf '%s\n' "$PWD/.claude/skills" ;;
-    user) printf '%s\n' "\${HOME:-/tmp}/.claude/skills" ;;
+    user) printf '%s\n' "${HOME:-/tmp}/.claude/skills" ;;
     *) echo "Scope must be project or user" >&2; exit 2 ;;
   esac
 }
 valid_name() {
   case "$1" in ''|*[!a-z0-9-]*|-*|*-) return 1 ;; esac
-  [ "\${#1}" -le 48 ]
+  [ "${#1}" -le 48 ]
 }
 validate_one() {
   file=$1
@@ -45,7 +45,7 @@ PY
 case "$action" in
   list)
     found=0
-    for root in "$PWD/.claude/skills" "\${HOME:-/tmp}/.claude/skills"; do
+    for root in "$PWD/.claude/skills" "${HOME:-/tmp}/.claude/skills"; do
       [ -d "$root" ] || continue
       for file in "$root"/*/SKILL.md; do
         [ -f "$file" ] || continue
@@ -56,9 +56,9 @@ case "$action" in
     [ "$found" = 1 ] || echo "No Skills found. Use Create Skill to add one."
     ;;
   create)
-    scope=\${2:-}; name=\${3:-}; description=\${4:-}
+    scope=${2:-}; name=${3:-}; description=${4:-}
     valid_name "$name" || { echo "Invalid Skill name; use lowercase letters, digits and hyphens (max 48)." >&2; exit 2; }
-    [ -n "$description" ] && [ "\${#description}" -le 1024 ] || { echo "Description must be 1..1024 characters." >&2; exit 2; }
+    [ -n "$description" ] && [ "${#description}" -le 1024 ] || { echo "Description must be 1..1024 characters." >&2; exit 2; }
     root=$(scope_dir "$scope")
     target="$root/$name"
     [ ! -e "$target" ] || { echo "Skill already exists; refusing to overwrite it." >&2; exit 3; }
@@ -86,7 +86,7 @@ EOF
   validate)
     errors=0
     count=0
-    for root in "$PWD/.claude/skills" "\${HOME:-/tmp}/.claude/skills"; do
+    for root in "$PWD/.claude/skills" "${HOME:-/tmp}/.claude/skills"; do
       [ -d "$root" ] || continue
       for file in "$root"/*/SKILL.md; do
         [ -f "$file" ] || continue
@@ -99,7 +99,7 @@ EOF
     echo "Validated $count Skill(s)."
     ;;
   remove)
-    scope=\${2:-}; name=\${3:-}; confirm=\${4:-}
+    scope=${2:-}; name=${3:-}; confirm=${4:-}
     valid_name "$name" || { echo "Invalid Skill name." >&2; exit 2; }
     [ "$confirm" = "REMOVE SKILL" ] || { echo "Confirmation phrase did not match; nothing removed." >&2; exit 2; }
     root=$(scope_dir "$scope")
