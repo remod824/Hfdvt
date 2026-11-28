@@ -146,7 +146,7 @@ def main(args):
         actual = int(match.group(1))
         if item["expectedStatus"] and actual != item["expectedStatus"]:
             fail(f"Assertion failed: expected HTTP {item['expectedStatus']}, received {actual}.", 1)
-        body_marker = "=== BODY (first 200 KB; JSON formatted when possible) ===\\n"
+        body_marker = "=== BODY (first 200 KB; JSON formatted when possible) ===" + chr(10)
         body_section = result.stdout.split(body_marker, 1)
         if len(body_section) != 2:
             fail("Request completed without a readable response body.", 1)
