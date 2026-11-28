@@ -24,8 +24,8 @@ case "$provider:$mode" in
     command -v npx >/dev/null 2>&1 || { echo "Node.js/npm is required." >&2; exit 4; }
     [ -n "${VERCEL_TOKEN:-}" ] || { echo "VERCEL_TOKEN is required; configure it in the host's protected environment settings. Interactive CLI login is disabled." >&2; exit 5; }
     case "$mode" in
-      preview) echo "Deploying $directory to a Vercel preview environment..."; npx --yes vercel deploy --yes --token "$VERCEL_TOKEN" "$directory" ;;
-      production) echo "Deploying $directory to Vercel production..."; npx --yes vercel deploy --prod --yes --token "$VERCEL_TOKEN" "$directory" ;;
+      preview) echo "Deploying $directory to a Vercel preview environment..."; VERCEL_TOKEN="$VERCEL_TOKEN" npx --yes vercel deploy --yes "$directory" ;;
+      production) echo "Deploying $directory to Vercel production..."; VERCEL_TOKEN="$VERCEL_TOKEN" npx --yes vercel deploy --prod --yes "$directory" ;;
     esac
     ;;
   cloudflare:preview|cloudflare:production)
