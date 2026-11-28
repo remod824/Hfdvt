@@ -41,4 +41,29 @@ if sh "$PREVIEW" start 80 'echo unsafe' >/dev/null 2>&1; then
   echo "privileged/invalid preview port was accepted" >&2
   exit 1
 fi
+export HOME="$TMP/home"
+mkdir -p "$HOME"
+# A process that does not actually bind its declared port must not be reported as ready.
+if sh "$PREVIEW" start 18764 'sleep 30' >/dev/null 2>&1; then
+  echo "non-listening preview process was incorrectly marked ready" >&2
+  exit 1
+fi
+# A working local server must be reachable and its process group must be stopped.
+sh "$PREVIEW" start 18765 'python3 -m http.server 18765 --bind 127.0.0.1' > "$TMP/server-start"
+grep -q 'verified port 18765' "$TMP/server-start"
+curl --fail --silent http://127.0.0.1:18765/ >/dev/null
+if sh "$PREVIEW" start 18765 'python3 -m http.server 18765 --bind 127.0.0.1' >/dev/null 2>&1; then
+  echo "port collision was not detected" >&2
+  exit 1
+fi
+sh "$PREVIEW" stop 18765 >/dev/null
+i=0
+while curl --fail --silent http://127.0.0.1:18765/ >/dev/null 2>&1 && [ "$i" -lt 8 ]; do
+  sleep 1
+  i=$((i + 1))
+done
+if curl --fail --silent http://127.0.0.1:18765/ >/dev/null 2>&1; then
+  echo "preview server still responds after stop" >&2
+  exit 1
+fi
 echo "API request and preview-manager smoke tests passed."
