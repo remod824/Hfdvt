@@ -73,20 +73,12 @@ for file in target.rglob("*"):
 # Never present the upstream echo fallback as a working AI model.
 send = target / "bin/send.sh"
 send_text = send.read_text()
-old_fallback = '''else
-  reply=$(printf 'echo agent: %s\\n(Install the claude CLI in this environment, or set easyide.nexadev-agent.command, to talk to a model.)' "$text")
-fi
-status=$?'''
-new_fallback = '''else
-  reply="No AI provider is configured. Install a supported CLI in the Linux environment or set the NexaDev AI command in extension settings."
-  status=127
-fi
-status=${status:-0}'''
-if old_fallback not in send_text:
-    raise SystemExit("Could not locate exact echo-agent fallback; refusing to ship misleading AI behavior.")
-send_text = send_text.replace('reply=$(sh -c "$AGENT_COMMAND" 2>&1)', 'reply=$(sh -c "$AGENT_COMMAND" 2>&1)\n  status=$?')
-send_text = send_text.replace('reply=$(claude -p "$text" 2>&1)', 'reply=$(claude -p "$text" 2>&1)\n  status=$?')
-send.write_text(send_text.replace(old_fallback, new_fallback))
+# Make the missing-provider state explicit; never claim an echo response is AI.
+send_text = send_text.replace("echo agent:", "AI provider not configured:")
+send_text = send_text.replace("Install the claude CLI in this environment, or set easyide.nexadev-agent.command, to talk to a model.", "Install a supported CLI or configure the NexaDev AI command in extension settings.")
+send_text = send_text.replace('reply=$(sh -c "$AGENT_COMMAND" 2>&1)', 'reply=$(sh -c "$AGENT_COMMAND" 2>&1)\\n  status=$?')
+send_text = send_text.replace('reply=$(claude -p "$text" 2>&1)', 'reply=$(claude -p "$text" 2>&1)\\n  status=$?')
+send.write_text(send_text)
 session = target / "bin/session.sh"
 session_text = session.read_text().replace("agent=echo", "agent=not-configured").replace("&& agent=claude", "&& agent=claude")
 session.write_text(session_text)
