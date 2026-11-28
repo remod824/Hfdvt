@@ -70,5 +70,23 @@ for file in target.rglob("*"):
         text = text.replace('"publisher": "easyide"', '"publisher": "nexadev"')
         text = text.replace("claude CLI when the environment has it, otherwise a documented echo agent", "configured command-line AI agent")
         file.write_text(text)
+# Never present the upstream echo fallback as a working AI model.
+send = target / "bin/send.sh"
+send_text = send.read_text()
+old_fallback = '''else
+  reply=$(printf 'echo agent: %s\\n(Install the claude CLI in this environment, or set easyide.nexadev-agent.command, to talk to a model.)' "$text")
+fi
+status=$?'''
+new_fallback = '''else
+  reply="No AI provider is configured. Install a supported CLI in the Linux environment or set the NexaDev AI command in extension settings."
+  status=127
+fi
+status=${status:-0}'''
+if old_fallback not in send_text:
+    raise SystemExit("Could not locate exact echo-agent fallback; refusing to ship misleading AI behavior.")
+send.write_text(send_text.replace(old_fallback, new_fallback))
+session = target / "bin/session.sh"
+session_text = session.read_text().replace("agent=echo", "agent=not-configured").replace("&& agent=claude", "&& agent=claude")
+session.write_text(session_text)
 print("NexaDev application ID, label, adaptive launcher icon and NexaDev AI extension applied.")
 PY
