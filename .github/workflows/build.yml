@@ -126,13 +126,15 @@ jobs:
       - name: Android lint
         working-directory: upstream/services/mobile
         run: ./gradlew :app:lintDebug --no-daemon --stacktrace
-      - name: Build debug APK
+      - name: Build debug APK (release gate)
+        if: ${{ vars.NEXADEV_RELEASE_READY == 'true' }}
         working-directory: upstream/services/mobile
         env:
           EASYIDE_BUILD_NUMBER: ${{ github.run_number }}
           EASYIDE_GIT_SHA: ${{ github.sha }}
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
       - name: Collect APK and required notices
+        if: ${{ vars.NEXADEV_RELEASE_READY == 'true' }}
         run: |
           mkdir -p dist
           APK=$(find upstream/services/mobile/app/build/outputs/apk/debug -name '*.apk' -type f | head -n 1)
@@ -144,6 +146,7 @@ jobs:
           sha256sum dist/NexaDev-Studio-debug.apk | tee dist/SHA256SUMS.txt
           du -h dist/NexaDev-Studio-debug.apk
       - name: Upload APK and notices
+        if: ${{ vars.NEXADEV_RELEASE_READY == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: nexadev-studio-debug
