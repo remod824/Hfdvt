@@ -42,7 +42,7 @@ jobs:
       - name: Static source checks
         run: |
           set -euo pipefail
-          bash -n scripts/brand.sh scripts/test-templates.sh scripts/test-extensions.sh
+          for script in scripts/*.sh; do bash -n "$script"; done
           find extensions -type f -name '*.sh' -print0 | xargs -0 -r -n1 sh -n
           python3 - <<'PY'
           import json
