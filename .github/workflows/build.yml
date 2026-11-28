@@ -1,0 +1,47 @@
+name: Build NexaDev APK
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nexadev-apk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout NexaDev build recipe
+        uses: actions/checkout@v4
+      - name: Checkout upstream IDE source
+        uses: actions/checkout@v4
+        with:
+          repository: tyron12233/CodeAssist
+          ref: main
+          path: upstream
+          fetch-depth: 1
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 platforms;android-36.1 build-tools;36.0.0"
+      - name: Apply NexaDev branding and disable upstream hosted endpoints
+        run: bash scripts/brand.sh upstream
+      - name: Build NexaDev debug APK
+        working-directory: upstream
+        run: ./gradlew :ide-android:assembleDebug --console=plain --stacktrace
+      - name: Upload NexaDev APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexadev-studio-debug
+          path: upstream/app/ide-android/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
