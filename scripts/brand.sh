@@ -48,5 +48,27 @@ for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
     if not p.exists():
         raise SystemExit(f"Missing expected adaptive icon resource: {p}")
     p.write_text(adaptive)
-print("NexaDev application ID, label and adaptive launcher icon applied.")
+# Install the upstream agent sample as a first-class, clearly branded NexaDev extension.
+# It remains provider-neutral: the user must install/configure an actual CLI or command.
+from shutil import copytree
+sample = APP / "src/main/assets/extension-samples/easyide.sample-agents"
+target = APP / "src/main/assets/extensions/easyide.nexadev-agent"
+if not sample.is_dir():
+    raise SystemExit(f"Missing upstream agent extension sample: {sample}")
+if target.exists():
+    raise SystemExit(f"Refusing to overwrite existing NexaDev agent extension: {target}")
+copytree(sample, target)
+for file in target.rglob("*"):
+    if file.is_file():
+        try:
+            text = file.read_text()
+        except UnicodeDecodeError:
+            continue
+        text = text.replace("easyide.sample-agents", "easyide.nexadev-agent")
+        text = text.replace("Agents (sample)", "NexaDev AI")
+        text = text.replace("sample-agents", "nexadev-agent")
+        text = text.replace('"publisher": "easyide"', '"publisher": "nexadev"')
+        text = text.replace("claude CLI when the environment has it, otherwise a documented echo agent", "configured command-line AI agent")
+        file.write_text(text)
+print("NexaDev application ID, label, adaptive launcher icon and NexaDev AI extension applied.")
 PY
