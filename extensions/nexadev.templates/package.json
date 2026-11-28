@@ -1,0 +1,249 @@
+{
+  "name": "nexadev.templates",
+  "publisher": "nexadev",
+  "version": "0.1.0",
+  "displayName": "NexaDev Project Templates",
+  "description": "Create starter projects for common web and Go stacks in the current workspace.",
+  "license": "AGPL-3.0",
+  "engines": {
+    "easyide": "^0.3.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "nexadev.templates.html",
+        "title": "Create HTML/CSS/JS project",
+        "category": "NexaDev Templates"
+      },
+      {
+        "command": "nexadev.templates.react",
+        "title": "Create React + Vite project",
+        "category": "NexaDev Templates"
+      },
+      {
+        "command": "nexadev.templates.vue",
+        "title": "Create Vue + Vite project",
+        "category": "NexaDev Templates"
+      },
+      {
+        "command": "nexadev.templates.svelte",
+        "title": "Create Svelte + Vite project",
+        "category": "NexaDev Templates"
+      },
+      {
+        "command": "nexadev.templates.next",
+        "title": "Create Next.js project",
+        "category": "NexaDev Templates"
+      },
+      {
+        "command": "nexadev.templates.express",
+        "title": "Create Express API project",
+        "category": "NexaDev Templates"
+      },
+      {
+        "command": "nexadev.templates.nest",
+        "title": "Create NestJS project",
+        "category": "NexaDev Templates"
+      },
+      {
+        "command": "nexadev.templates.go",
+        "title": "Create Go project",
+        "category": "NexaDev Templates"
+      }
+    ]
+  },
+  "easyide": {
+    "capabilities": [
+      "sandbox.exec"
+    ],
+    "actions": {
+      "nexadev.templates.html": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "folder",
+            "prompt": "Project folder name",
+            "value": "my-web-app"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/create.sh",
+              "html",
+              "${input:folder}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 900
+          }
+        ]
+      },
+      "nexadev.templates.react": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "folder",
+            "prompt": "Project folder name",
+            "value": "my-react-app"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/create.sh",
+              "react",
+              "${input:folder}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 900
+          }
+        ]
+      },
+      "nexadev.templates.vue": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "folder",
+            "prompt": "Project folder name",
+            "value": "my-vue-app"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/create.sh",
+              "vue",
+              "${input:folder}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 900
+          }
+        ]
+      },
+      "nexadev.templates.svelte": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "folder",
+            "prompt": "Project folder name",
+            "value": "my-svelte-app"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/create.sh",
+              "svelte",
+              "${input:folder}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 900
+          }
+        ]
+      },
+      "nexadev.templates.next": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "folder",
+            "prompt": "Project folder name",
+            "value": "my-next-app"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/create.sh",
+              "next",
+              "${input:folder}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 900
+          }
+        ]
+      },
+      "nexadev.templates.express": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "folder",
+            "prompt": "Project folder name",
+            "value": "my-express-app"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/create.sh",
+              "express",
+              "${input:folder}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 900
+          }
+        ]
+      },
+      "nexadev.templates.nest": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "folder",
+            "prompt": "Project folder name",
+            "value": "my-nest-app"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/create.sh",
+              "nest",
+              "${input:folder}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 900
+          }
+        ]
+      },
+      "nexadev.templates.go": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "folder",
+            "prompt": "Project folder name",
+            "value": "my-go-app"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/create.sh",
+              "go",
+              "${input:folder}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 900
+          }
+        ]
+      }
+    }
+  }
+}
