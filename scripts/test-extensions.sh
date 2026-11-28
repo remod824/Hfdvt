@@ -2,21 +2,24 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 API="$ROOT/extensions/nexadev.api-workbench/bin/request.sh"
+HISTORY="$ROOT/extensions/nexadev.api-workbench/bin/history.sh"
 PREVIEW="$ROOT/extensions/nexadev.preview-manager/bin/server.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 sh -n "$API"
+sh -n "$HISTORY"
 sh -n "$PREVIEW"
-mkdir -p "$TMP/fakebin"
+mkdir -p "$TMP/fakebin" "$TMP/home"
 cat > "$TMP/fakebin/curl" <<'SH'
 #!/bin/sh
-[ "$FAKE_CURL_FAIL" = 1 ] && exit 7
+[ "\${FAKE_CURL_FAIL:-0}" = 1 ] && exit 7
 headers=
 body=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --dump-header) headers=$2; shift 2 ;;
     --header) printf '%s\n' "$2" >> "$FAKE_CAPTURE"; shift 2 ;;
+    --url-query) printf '%s\n' "$2" >> "$FAKE_QUERY"; shift 2 ;;
     --output) body=$2; shift 2 ;;
     *) shift ;;
   esac
@@ -27,12 +30,21 @@ printf 'HTTP_STATUS=200\nTOTAL_TIME_SECONDS=0.012\n'
 SH
 chmod +x "$TMP/fakebin/curl"
 REAL_PATH="$PATH"
-FAKE_CAPTURE="$TMP/captured-headers" PATH="$TMP/fakebin:$PATH" sh "$API" GET https://example.com $'Accept: application/json\nX-Test: yes' "" > "$TMP/response"
+export HOME="$TMP/home"
+FAKE_CAPTURE="$TMP/captured-headers" FAKE_QUERY="$TMP/captured-query" PATH="$TMP/fakebin:$PATH" sh "$API" GET 'https://example.com?token=do-not-store' $'Accept: application/json\nX-Test: yes' "" $'page=2\nfilter=hello world' > "$TMP/response"
 grep -q 'HTTP_STATUS=200' "$TMP/response"
 grep -q 'Content-Type: application/json' "$TMP/response"
 grep -q 'Set-Cookie: \[REDACTED\]' "$TMP/response"
 grep -q '"ok": true' "$TMP/response"
 [ "$(wc -l < "$TMP/captured-headers")" -eq 2 ] || { echo "multiple request headers were not passed" >&2; exit 1; }
+[ "$(wc -l < "$TMP/captured-query")" -eq 2 ] || { echo "query parameters were not passed" >&2; exit 1; }
+grep -q 'https://example.com' "$HOME/.nexadev/api-history.tsv"
+if grep -q 'do-not-store\|hello world\|filter=' "$HOME/.nexadev/api-history.tsv"; then echo "query secrets leaked into history" >&2; exit 1; fi
+sh "$HISTORY" show > "$TMP/history"
+grep -q 'Recent requests' "$TMP/history"
+if sh "$HISTORY" clear WRONG >/dev/null 2>&1; then echo "history clear accepted wrong confirmation" >&2; exit 1; fi
+sh "$HISTORY" clear "CLEAR API HISTORY" >/dev/null
+[ ! -s "$HOME/.nexadev/api-history.tsv" ] || { echo "history clear failed" >&2; exit 1; }
 if PATH="$TMP/fakebin:$REAL_PATH" sh "$API" TRACE https://example.com "" "" >/dev/null 2>&1; then
   echo "unsupported HTTP method was accepted" >&2
   exit 1
@@ -54,8 +66,6 @@ if sh "$PREVIEW" start 80 'echo unsafe' >/dev/null 2>&1; then
 fi
 PATH="$REAL_PATH"
 export PATH
-export HOME="$TMP/home"
-mkdir -p "$HOME"
 if sh "$PREVIEW" start 18764 'sleep 30' >/dev/null 2>&1; then
   echo "non-listening preview process was incorrectly marked ready" >&2
   exit 1
@@ -77,4 +87,4 @@ if curl --fail --silent http://127.0.0.1:18765/ >/dev/null 2>&1; then
   echo "preview server still responds after stop" >&2
   exit 1
 fi
-echo "API request and preview-manager smoke tests passed."
+echo "API request/history/query and preview-manager smoke tests passed."
