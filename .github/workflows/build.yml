@@ -77,9 +77,16 @@ jobs:
           import subprocess
           subprocess.run(["sh", "-n", str(create_script)], check=True)
           script_text = create_script.read_text()
-          for kind in ("html", "react", "vue", "svelte", "next", "express", "nest", "go"):
+          for kind in ("html", "next", "express", "nest", "go"):
               assert f"  {kind})" in script_text, kind
-          print("Branding, NexaDev AI and 8 project template checks passed.")
+          assert "react|vue|svelte)" in script_text
+          for extension in ("nexadev.api-workbench", "nexadev.preview-manager"):
+              manifest = json.loads((app / "assets/extension-samples" / extension / "package.json").read_text())
+              assert manifest["publisher"] == "nexadev"
+              assert manifest["easyide"]["actions"]
+              for script in (app / "assets/extension-samples" / extension).rglob("*.sh"):
+                  subprocess.run(["sh", "-n", str(script)], check=True)
+          print("Branding, NexaDev AI, templates, API workbench and preview manager checks passed.")
           PY
           cat validation.log
       - name: Upload validation diagnostics
@@ -91,6 +98,8 @@ jobs:
           if-no-files-found: ignore
       - name: Smoke-test project template launchers
         run: bash scripts/test-templates.sh
+      - name: Smoke-test API and preview extensions
+        run: bash scripts/test-extensions.sh
       - name: Run unit tests
         working-directory: upstream/services/mobile
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
