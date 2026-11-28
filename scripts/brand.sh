@@ -53,7 +53,7 @@ for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
 # It remains provider-neutral: the user must install/configure an actual CLI or command.
 from shutil import copytree
 sample = APP / "src/main/assets/extension-samples/easyide.sample-agents"
-target = APP / "src/main/assets/extensions/easyide.nexadev-agent"
+target = APP / "src/main/assets/extension-samples/nexadev.nexadev-agent"
 if not sample.is_dir():
     raise SystemExit(f"Missing upstream agent extension sample: {sample}")
 if target.exists():
@@ -73,7 +73,7 @@ for file in target.rglob("*"):
         file.write_text(text)
 # Package NexaDev's starter-project extension alongside the branded AI extension.
 templates_source = Path("extensions/nexadev.templates")
-templates_target = APP / "src/main/assets/extensions/nexadev.templates"
+templates_target = APP / "src/main/assets/extension-samples/nexadev.templates"
 if not templates_source.is_dir():
     raise SystemExit(f"Missing NexaDev templates source: {templates_source}")
 if templates_target.exists():
