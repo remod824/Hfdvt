@@ -100,7 +100,7 @@ jobs:
           for kind in ("html", "next", "express", "nest", "go"):
               assert f"  {kind})" in script_text, kind
           assert "react|vue|svelte)" in script_text
-          for extension in ("nexadev.api-workbench", "nexadev.preview-manager"):
+          for extension in ("nexadev.api-workbench", "nexadev.deploy", "nexadev.preview-manager"):
               manifest = json.loads((app / "assets/extension-samples" / extension / "package.json").read_text())
               assert manifest["publisher"] == "nexadev"
               assert manifest["easyide"]["actions"]
@@ -120,6 +120,8 @@ jobs:
         run: bash scripts/test-templates.sh
       - name: Smoke-test API and preview extensions
         run: bash scripts/test-extensions.sh
+      - name: Smoke-test deployment approvals and boundaries
+        run: bash scripts/test-deploy.sh
       - name: Run unit tests
         working-directory: upstream/services/mobile
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
