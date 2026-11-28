@@ -59,7 +59,7 @@ class AiWorkspaceTools(workspace: File) {
                 !isSensitive(it.name) && it.length() <= MAX_FILE_BYTES }
             .forEach { file ->
                 if (results.size >= maxMatches || scannedFiles >= MAX_SCANNED_FILES ||
-                    scannedBytes + it.length() > MAX_TOTAL_SCAN_BYTES) return@forEach
+                    scannedBytes + file.length() > MAX_TOTAL_SCAN_BYTES) return@forEach
                 scannedFiles++
                 scannedBytes += it.length()
                 val relative = file.relativeTo(root).invariantSeparatorsPath
