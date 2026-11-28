@@ -1,0 +1,21 @@
+# NexaDev Deploy
+
+Opt-in deployment commands for an existing Vercel project or Cloudflare Pages project.
+
+## Commands
+
+- Vercel preview: `vercel deploy`
+- Vercel production: `vercel deploy --prod`
+- Cloudflare Pages preview: `wrangler pages deploy` using the supplied preview branch
+- Cloudflare Pages production: `wrangler pages deploy` using the supplied production branch
+
+Every action asks for an exact confirmation phrase before invoking a deployment CLI. The output directory must be a relative directory inside the current workspace. Cloudflare project and branch values are validated before execution.
+
+## Authentication and limits
+
+- Install and authenticate the Vercel or Wrangler CLI in the Linux environment before deployment.
+- This extension never asks for, embeds, or writes access tokens into project files.
+- CLI authentication state is managed by those third-party CLIs inside the Linux home directory; it is not currently protected by Android Keystore. Do not use this on a shared or untrusted Linux environment.
+- Vercel must already be linked to the intended project. Cloudflare Pages project must already exist and the chosen production branch must match its configured production branch.
+- The extension does not create projects, manage secrets, configure build settings, or verify deployed application behavior.
+- Treat this as an initial CLI integration, not a fully managed deployment platform. Encrypted credential profiles and deployment/device acceptance tests remain open.
