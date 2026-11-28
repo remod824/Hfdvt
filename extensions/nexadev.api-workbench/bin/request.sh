@@ -55,7 +55,7 @@ else
 fi
 mkdir -p "${HOME:-/tmp}/.nexadev"
 # Keep only method, query-free URL, status and duration; never save headers/body/query values.
-safe_url=$(printf '%s' "$url" | sed 's/[?#].*$//')
+safe_url=$(printf '%s' "$url" | sed -E 's#^(https?://)[^/@]*@#\\1#; s/[?#].*$//')
 status=$(sed -n 's/^HTTP_STATUS=//p' "$tmp/meta" | tail -n 1)
 elapsed=$(sed -n 's/^TOTAL_TIME_SECONDS=//p' "$tmp/meta" | tail -n 1)
 printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$method" "$safe_url" "$status" "$elapsed" >> "${HOME:-/tmp}/.nexadev/api-history.tsv"
