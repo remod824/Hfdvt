@@ -21,12 +21,11 @@ This is a staged engineering project, not a claim that every PolyDev feature alr
 - [ ] First boot: progress, retry, integrity checks, recovery and device verification
 - [ ] AI coding agent: project indexing, plan approval, multi-file tools, diff review,
       command execution, log-driven repair and undo/history
-- [x] Initial local dev-server process manager and API request workbench (opt-in extensions; limited first version)
 - [ ] Embedded WebView preview, process lifecycle recovery, API collections and encrypted environment profiles
 - [x] Git remote clone/fetch/pull/push and Android Keystore-backed host-token storage (GitHub PAT supported)
 - [ ] GitHub OAuth flow, merge-conflict editor and device-tested credential recovery
 - [x] Initial project templates for HTML, React, Vue, Svelte, Next.js, Express, NestJS and Go (limited first version)
-- [x] Initial API request tool and local preview process manager (limited first version)
+- [x] Initial API request tool, local preview process manager and user-approved Vercel / Cloudflare CLI deployment (limited first versions)
 - [x] Project-level AI instructions, a Claude Code Skill and a review-before-activation MCP example
 - [ ] Full API collections, encrypted environment profiles and built-in MCP runtime
 - [x] Initial Vercel / Cloudflare Pages CLI deployment commands with exact user confirmation (encrypted auth and live deployment tests remain open)
