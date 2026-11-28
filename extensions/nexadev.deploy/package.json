@@ -38,7 +38,7 @@
   "easyide": {
     "capabilities": [
       "sandbox.exec",
-      "network(*)"
+      "network(registry.npmjs.org,vercel.com,*.vercel.com,cloudflare.com,*.cloudflare.com,*.workers.dev)"
     ],
     "actions": {
       "nexadev.deploy.vercelPreview": {
