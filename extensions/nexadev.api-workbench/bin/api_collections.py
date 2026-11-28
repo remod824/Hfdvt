@@ -17,7 +17,8 @@ MAX_ITEMS = 100
 
 
 def fail(message, code=2):
-    raise SystemExit(f"{message}")
+    print(message, file=sys.stderr)
+    raise SystemExit(code)
 
 
 def validate(item):
@@ -42,7 +43,7 @@ def validate(item):
             fail(f"{name}: invalid port.")
     except ValueError:
         fail(f"{name}: invalid port.")
-    if not isinstance(status, int) or isinstance(status, bool) or status not in range(0, 600):
+    if not isinstance(status, int) or isinstance(status, bool) or status not in (0, *range(100, 600)):
         fail(f"{name}: expected status must be 0 or an HTTP status code.")
     if not isinstance(contains, str) or len(contains) > 256 or any(ord(c) < 32 for c in contains):
         fail(f"{name}: expected body text must be at most 256 printable characters.")

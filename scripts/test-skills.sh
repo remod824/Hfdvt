@@ -5,6 +5,7 @@ SKILLS="$ROOT/extensions/nexadev.skills/bin/skills.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 sh -n "$SKILLS"
+python3 -m py_compile "$ROOT/extensions/nexadev.skills/bin/skill_archive.py"
 export HOME="$TMP/home"
 mkdir -p "$HOME" "$TMP/project"
 cd "$TMP/project"

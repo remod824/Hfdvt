@@ -97,6 +97,12 @@ if curl --fail --silent http://127.0.0.1:18765/ >/dev/null 2>&1; then echo "prev
 # Saved API request collections store only URL/method/assertions; secrets and payloads are runtime inputs.
 sh "$COLLECTIONS" save health GET https://example.com/health 200 ok > "$TMP/collection-save"
 sh "$COLLECTIONS" list | grep -q 'health: GET https://example.com/health'
+PATH="$TMP/fakebin:$REAL_PATH" sh "$COLLECTIONS" run health "X-API-Token: runtime-secret" "token=runtime-secret" '{"password":"runtime-secret"}' > "$TMP/collection-run"
+grep -q "API request assertions passed" "$TMP/collection-run"
+if grep -R "runtime-secret" "$HOME/.nexadev/api-collections" "$HOME/.nexadev/api-history.tsv"; then
+  echo "runtime API secrets were persisted" >&2
+  exit 1
+fi
 if sh "$COLLECTIONS" save auth GET 'https://example.com/?token=plaintext' 200 '' >/dev/null 2>&1; then
   echo "collection persisted URL query values" >&2
   exit 1
