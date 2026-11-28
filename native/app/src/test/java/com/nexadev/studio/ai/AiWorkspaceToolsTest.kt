@@ -87,4 +87,43 @@ class AiWorkspaceToolsTest {
             assertEquals(2, results.single().line)
         } finally { root.deleteRecursively() }
     }
+
+    @Test fun refusesPrivateDirectoriesAndSecretLikeNames() {
+        val root = Files.createTempDirectory("nexadev-workspace").toFile()
+        try {
+            root.resolve(".ssh").mkdirs()
+            root.resolve(".ssh/config").writeText("private")
+            root.resolve(".aws").mkdirs()
+            root.resolve(".aws/credentials").writeText("private")
+            root.resolve("service-token.txt").writeText("private")
+            root.resolve("oauth-credential.json").writeText("private")
+            val tools = AiWorkspaceTools(root)
+            for (path in listOf(".ssh/config", ".aws/credentials")) {
+                assertThrows(IllegalArgumentException::class.java) { tools.readFile(path) }
+                assertThrows(IllegalArgumentException::class.java) { tools.proposeWrite(path, "changed") }
+            }
+            for (path in listOf("service-token.txt", "oauth-credential.json")) {
+                assertThrows(IllegalArgumentException::class.java) { tools.readFile(path) }
+                assertThrows(IllegalArgumentException::class.java) { tools.proposeWrite(path, "changed") }
+            }
+            assertTrue(tools.searchFiles("private").isEmpty())
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test fun failedApprovalKeepsProposalAvailableForSafeRetry() {
+        val root = Files.createTempDirectory("nexadev-workspace").toFile()
+        try {
+            val file = root.resolve("app.txt").apply { writeText("before") }
+            val tools = AiWorkspaceTools(root)
+            val proposal = tools.proposeWrite("app.txt", "after")
+            file.writeText("external")
+            assertThrows(IllegalArgumentException::class.java) { tools.approve(proposal.id) }
+            assertEquals("external", file.readText())
+            file.writeText("before")
+            val applied = tools.approve(proposal.id)
+            assertEquals("after", file.readText())
+            tools.undo(applied)
+            assertEquals("before", file.readText())
+        } finally { root.deleteRecursively() }
+    }
 }
