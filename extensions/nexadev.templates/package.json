@@ -57,7 +57,8 @@
   },
   "easyide": {
     "capabilities": [
-      "sandbox.exec"
+      "sandbox.exec",
+      "network(registry.npmjs.org)"
     ],
     "actions": {
       "nexadev.templates.html": {
