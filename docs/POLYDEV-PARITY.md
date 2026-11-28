@@ -1,0 +1,83 @@
+# NexaDev Studio — PolyDev parity tracker
+
+This tracker separates inherited easyIDE capabilities from NexaDev features that still
+need implementation. A checkbox is not a feature claim: it is only closed after code,
+automated tests, and device-level verification exist.
+
+## Verified upstream baseline (easyIDE, pinned at 8d339ebaf3bb02ceec9516dcf440456f2977e093)
+
+- [x] Android-native IDE shell, project browser, file tree and tabbed editor
+- [x] On-device Ubuntu userland through PRoot (not a security boundary)
+- [x] Terminal and process execution in the Linux environment
+- [x] Git UI and local repository operations
+- [x] Language-server client, diagnostics and language packs
+- [x] Declarative extension packs, themes and appearance settings
+- [ ] Git network sync is not sufficiently device-tested; merge editor and credential helper absent
+- [ ] VS Code extensions that execute code are not supported (Node extension host not built)
+- [ ] Claude Code CLI is not integrated by upstream
+- [ ] No debugger or notebook support in upstream
+
+## NexaDev parity work
+
+### 1. Runtime and project creation
+- [ ] First-run Ubuntu setup with progress, retry, integrity checks and recovery
+- [ ] Supported Node.js/npm and Python/pip presets, with version display and upgrade controls
+- [ ] Project templates: HTML/CSS/JS, React, Vue, Svelte, Next.js, Express, NestJS and Go
+- [ ] Template smoke tests: create, install dependencies, build, launch and reopen
+
+### 2. AI coding agent
+- [ ] Provider-neutral model settings and secure API-key storage
+- [ ] Project-aware file search/indexing with explicit workspace scope
+- [ ] Tool calls for read/write/patch/move files and run tests/commands
+- [ ] Plan preview and user approval before destructive or network actions
+- [ ] Unified diff review, per-file accept/reject, checkpoint and undo
+- [ ] Context limits, cancellation, timeouts, streaming and token/cost display
+- [ ] Regression tests for path traversal, secrets in logs and failed partial edits
+
+### 3. Web preview and dev-server manager
+- [ ] Start/stop/restart dev servers with process ownership and port tracking
+- [ ] Local WebView preview with reload, viewport controls and error console
+- [ ] Hot reload where the selected framework supports it
+- [ ] Tests for port collisions, app backgrounding, process death and cleanup
+
+### 4. API workbench
+- [ ] HTTP methods, headers, query params and JSON/form bodies
+- [ ] Environment profiles with encrypted secrets and redaction in logs
+- [ ] Response status, headers, timing and formatted body
+- [ ] Import/export collections and repeatable request tests
+
+### 5. Git and collaboration
+- [ ] GitHub sign-in using a supported OAuth flow; no embedded client secret
+- [ ] Clone, fetch, pull, push, branch and conflict handling
+- [ ] Credential storage via Android Keystore-backed storage
+- [ ] Tests for auth expiry, rejected push, merge conflict and offline recovery
+
+### 6. Deploy and package
+- [ ] User-approved deployment integrations for Vercel and Cloudflare Pages
+- [ ] Secret handling and preview/production environment separation
+- [ ] Export static build and deployment logs
+- [ ] Android APK/AAB export guidance or build pipeline with signing kept user-controlled
+
+### 7. Extensibility and quality
+- [ ] MCP server registry with permission prompts and tool allowlists
+- [ ] Project-level Skills with reviewable instructions and scoped file access
+- [ ] Optional reviewer/test agents with bounded tool permissions
+- [ ] Accessibility, localization, low-memory and small-screen regression tests
+- [ ] Crash recovery, backup/restore and migration tests
+
+## Release gates
+
+1. CI unit tests pass on the pinned source revision.
+2. Debug APK builds and its SHA-256 is published with required license notices.
+3. Instrumented tests pass on supported Android versions and arm64 hardware.
+4. Every user-facing feature above has a reproducible acceptance test.
+5. No release is described as PolyDev-complete while any required parity item remains open.
+
+## Important limits
+
+- This is an independent implementation using an AGPL-3.0 upstream foundation; it does
+  not copy PolyDev's proprietary source, branding, or assets.
+- AI provider access, cloud deployments and GitHub operations require the user's own
+  accounts/keys and explicit approval.
+- PRoot provides a Linux userland, not a security sandbox.
+- "Zero bugs" cannot be guaranteed; regressions must be tested and fixed continuously.
