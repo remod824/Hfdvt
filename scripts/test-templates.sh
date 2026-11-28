@@ -2,6 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GEN="$ROOT/extensions/nexadev.templates/bin/create.sh"
+AI_INIT="$ROOT/extensions/nexadev.templates/bin/init-ai.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/fakebin"
@@ -45,6 +46,18 @@ test -f test-html/app.js
 test -f test-express/src/index.js
 test -f test-go/main.go
 test -f test-go/go.mod
+sh -n "$AI_INIT"
+mkdir ai-config
+cd ai-config
+sh "$AI_INIT" > "$TMP/ai-init.log"
+test -f AGENTS.md
+test -f .claude/skills/nexadev-project/SKILL.md
+test -f .mcp.json.example
+if sh "$AI_INIT" >/dev/null 2>&1; then
+  echo "AI config initializer overwrote existing files" >&2
+  exit 1
+fi
+cd "$TMP"
 if sh "$GEN" html ../escape >/dev/null 2>&1; then
   echo "path traversal input was accepted" >&2
   exit 1
