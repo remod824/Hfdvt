@@ -43,7 +43,7 @@ echo "=== HEADERS ==="
 sed -E 's/^([Ss]et-[Cc]ookie:).*/\1 [REDACTED]/' "$tmp/headers"
 echo "=== BODY (first 200 KB; JSON formatted when possible) ==="
 if command -v python3 >/dev/null 2>&1; then
-  head -c 204800 "$tmp/body" | python3 -c 'import json,sys; data=sys.stdin.read();\ntry: print(json.dumps(json.loads(data), ensure_ascii=False, indent=2))\nexcept Exception: print(data)' 2>/dev/null || head -c 204800 "$tmp/body"
+  head -c 204800 "$tmp/body" | python3 -c 'import json,sys; data=sys.stdin.read(); print(json.dumps(json.loads(data), ensure_ascii=False, indent=2) if data.lstrip().startswith(("{","[")) else data)' 2>/dev/null || head -c 204800 "$tmp/body"
 else
   head -c 204800 "$tmp/body"
 fi
