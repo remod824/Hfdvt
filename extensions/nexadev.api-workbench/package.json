@@ -3,28 +3,64 @@
   "publisher": "nexadev",
   "version": "0.1.0",
   "displayName": "NexaDev API Workbench",
-  "description": "Send HTTP requests from the project environment and inspect status, headers, timing and response body.",
+  "description": "Send HTTP requests with validated multi-line headers and formatted JSON responses.",
   "license": "AGPL-3.0",
-  "engines": { "easyide": "^0.3.0" },
-  "categories": ["Other"],
+  "engines": {
+    "easyide": "^0.3.0"
+  },
+  "categories": [
+    "Other"
+  ],
   "contributes": {
     "commands": [
-      { "command": "nexadev.api.send", "title": "Send HTTP request", "category": "NexaDev API" }
+      {
+        "command": "nexadev.api.send",
+        "title": "Send HTTP request",
+        "category": "NexaDev API"
+      }
     ]
   },
   "easyide": {
-    "capabilities": ["sandbox.exec"],
+    "capabilities": [
+      "sandbox.exec"
+    ],
     "actions": {
       "nexadev.api.send": {
         "type": "sequence",
         "steps": [
-          { "type": "showInputBox", "id": "method", "prompt": "HTTP method (GET, POST, PUT, PATCH, DELETE)", "value": "GET" },
-          { "type": "showInputBox", "id": "url", "prompt": "Request URL (http:// or https://)" },
-          { "type": "showInputBox", "id": "header", "prompt": "Optional request header (e.g. Authorization: Bearer …)", "value": "" },
-          { "type": "showInputBox", "id": "body", "prompt": "Optional request body (JSON or text)", "value": "" },
+          {
+            "type": "showInputBox",
+            "id": "method",
+            "prompt": "HTTP method (GET, POST, PUT, PATCH, DELETE)",
+            "value": "GET"
+          },
+          {
+            "type": "showInputBox",
+            "id": "url",
+            "prompt": "Request URL (http:// or https://)"
+          },
+          {
+            "type": "showInputBox",
+            "id": "headers",
+            "prompt": "Optional request headers, one per line (Name: value)",
+            "value": ""
+          },
+          {
+            "type": "showInputBox",
+            "id": "body",
+            "prompt": "Optional request body (JSON or text)",
+            "value": ""
+          },
           {
             "type": "sandboxExec",
-            "command": ["sh", "${extensionPath}/bin/request.sh", "${input:method}", "${input:url}", "${input:header}", "${input:body}"],
+            "command": [
+              "sh",
+              "${extensionPath}/bin/request.sh",
+              "${input:method}",
+              "${input:url}",
+              "${input:headers}",
+              "${input:body}"
+            ],
             "cwd": "${workspaceFolder}",
             "output": "capture",
             "timeoutSec": 75
