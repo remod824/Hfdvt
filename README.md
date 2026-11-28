@@ -22,7 +22,7 @@ boundary.
   cleanup and PID-reuse protection.
 - Vercel and Cloudflare Pages deployment commands with exact typed confirmation and
   workspace-bounded output directories.
-- Initial NexaDev Skills Manager for project/user-scoped Markdown Skills.
+- NexaDev Skills Manager for project/user-scoped Markdown Skills, validated ZIP import/export, version snapshots and confirmation-gated rollback.
 - Initial MCP configuration registry for project-local `.mcp.json` entries. It writes
   configuration only; it is not an MCP client/runtime.
 - Project-level AI instructions and a CLI-based agent sample. It is not yet a full
@@ -31,8 +31,7 @@ boundary.
 ## Remaining work
 
 - First-run runtime progress, integrity checks, recovery/upgrade controls and arm64 device verification.
-- Integrated AI provider settings with Android Keystore secrets, project-aware tools,
-  plan/approval flow, multi-file diff review, undo/checkpoints, streaming and cancellation.
+- AI agent still needs project indexing, plan preview, multi-file diff/checkpoints, request cancellation, token/cost accounting and on-device verification.
 - Embedded WebView preview, hot reload UI, Android lifecycle cleanup and device testing.
 - API request collections, import/export, encrypted environment profiles and repeatable tests.
 - GitHub OAuth/device flow, merge-conflict editor and credential-recovery device tests.
