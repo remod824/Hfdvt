@@ -1,0 +1,130 @@
+{
+  "name": "mcp-registry",
+  "publisher": "nexadev",
+  "version": "0.1.0",
+  "displayName": "NexaDev MCP Registry",
+  "description": "Manage project-local stdio MCP server entries in .mcp.json; servers remain disabled until a compatible agent reads the file.",
+  "license": "AGPL-3.0",
+  "engines": {
+    "easyide": "^0.3.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "nexadev.mcp.list",
+        "title": "List MCP Servers",
+        "category": "NexaDev MCP"
+      },
+      {
+        "command": "nexadev.mcp.add",
+        "title": "Add MCP Server",
+        "category": "NexaDev MCP"
+      },
+      {
+        "command": "nexadev.mcp.validate",
+        "title": "Validate MCP Config",
+        "category": "NexaDev MCP"
+      },
+      {
+        "command": "nexadev.mcp.remove",
+        "title": "Remove MCP Server",
+        "category": "NexaDev MCP"
+      }
+    ]
+  },
+  "easyide": {
+    "capabilities": [
+      "sandbox.exec"
+    ],
+    "actions": {
+      "nexadev.mcp.list": {
+        "type": "sandboxExec",
+        "command": [
+          "sh",
+          "${extensionPath}/bin/mcp.sh",
+          "list"
+        ],
+        "cwd": "${workspaceFolder}",
+        "output": "capture",
+        "timeoutSec": 20
+      },
+      "nexadev.mcp.add": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Unique MCP server name (letters, digits, _ and -)"
+          },
+          {
+            "type": "showInputBox",
+            "id": "command",
+            "prompt": "Executable command (for example npx)"
+          },
+          {
+            "type": "showInputBox",
+            "id": "args",
+            "prompt": "Arguments as a JSON string array (for example [\"-y\",\"@modelcontextprotocol/server-filesystem\",\".\"])",
+            "value": "[]"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/mcp.sh",
+              "add",
+              "${input:name}",
+              "${input:command}",
+              "${input:args}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
+          }
+        ]
+      },
+      "nexadev.mcp.validate": {
+        "type": "sandboxExec",
+        "command": [
+          "sh",
+          "${extensionPath}/bin/mcp.sh",
+          "validate"
+        ],
+        "cwd": "${workspaceFolder}",
+        "output": "capture",
+        "timeoutSec": 20
+      },
+      "nexadev.mcp.remove": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Exact MCP server name to remove"
+          },
+          {
+            "type": "showInputBox",
+            "id": "confirm",
+            "prompt": "Type REMOVE MCP SERVER to remove this entry"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/mcp.sh",
+              "remove",
+              "${input:name}",
+              "${input:confirm}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
+          }
+        ]
+      }
+    }
+  }
+}
