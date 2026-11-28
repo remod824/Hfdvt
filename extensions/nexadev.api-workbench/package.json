@@ -3,7 +3,7 @@
   "publisher": "nexadev",
   "version": "0.1.0",
   "displayName": "NexaDev API Workbench",
-  "description": "Send HTTP requests with validated multi-line headers and formatted JSON responses.",
+  "description": "HTTP client with query parameters, multi-header requests, formatted JSON and privacy-preserving history.",
   "license": "AGPL-3.0",
   "engines": {
     "easyide": "^0.3.0"
@@ -16,6 +16,16 @@
       {
         "command": "nexadev.api.send",
         "title": "Send HTTP request",
+        "category": "NexaDev API"
+      },
+      {
+        "command": "nexadev.api.history",
+        "title": "Show request history",
+        "category": "NexaDev API"
+      },
+      {
+        "command": "nexadev.api.clearHistory",
+        "title": "Clear request history",
         "category": "NexaDev API"
       }
     ]
@@ -47,9 +57,24 @@
           },
           {
             "type": "showInputBox",
+            "id": "query",
+            "prompt": "Optional query parameters, one name=value per line",
+            "value": ""
+          },
+          {
+            "type": "showInputBox",
             "id": "body",
             "prompt": "Optional request body (JSON or text)",
-            "value": ""
+            "value": "",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/request.sh",
+              "${input:method}",
+              "${input:url}",
+              "${input:headers}",
+              "${input:body}",
+              "${input:query}"
+            ]
           },
           {
             "type": "sandboxExec",
@@ -64,6 +89,39 @@
             "cwd": "${workspaceFolder}",
             "output": "capture",
             "timeoutSec": 75
+          }
+        ]
+      },
+      "nexadev.api.history": {
+        "type": "sandboxExec",
+        "command": [
+          "sh",
+          "${extensionPath}/bin/history.sh",
+          "show"
+        ],
+        "cwd": "${workspaceFolder}",
+        "output": "capture",
+        "timeoutSec": 20
+      },
+      "nexadev.api.clearHistory": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "confirm",
+            "prompt": "Type CLEAR API HISTORY to delete the local request history"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/history.sh",
+              "clear",
+              "${input:confirm}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
           }
         ]
       }
