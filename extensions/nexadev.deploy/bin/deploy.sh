@@ -11,6 +11,9 @@ case "$directory" in
   ""|/*|..|../*|*/../*|*/..|*\\*) echo "Build directory must be a relative path inside the workspace." >&2; exit 2 ;;
 esac
 [ -d "$directory" ] || { echo "Build output directory does not exist: $directory" >&2; exit 2; }
+workspace=$(pwd -P)
+resolved=$(cd "$directory" && pwd -P) || { echo "Cannot resolve build output directory." >&2; exit 2; }
+case "$resolved" in "$workspace"|"$workspace"/*) ;; *) echo "Build output directory resolves outside the workspace." >&2; exit 2 ;; esac
 case "$mode:$confirmation" in
   preview:"DEPLOY PREVIEW") ;;
   production:"DEPLOY PRODUCTION") ;;
