@@ -69,6 +69,7 @@ class AiProviderClient(
                     .put("content", stringSchema("Complete proposed UTF-8 file content")), listOf("path", "content")))
         val body = JSONObject().put("model", model).put("messages", messages)
             .put("tools", tools).put("tool_choice", "auto")
+            .put("parallel_tool_calls", false)
         val root = AiProviderVault.normalizeBaseUrl(baseUrl) ?: error("Invalid provider URL")
         val response = request("$root/chat/completions", apiKey, "POST", body.toString())
         val message = JSONObject(response).optJSONArray("choices")
@@ -144,7 +145,7 @@ class AiProviderClient(
         const val MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024
         const val MAX_COMPLETION_CHARS = 32_000
         const val MAX_TOOL_ARGUMENTS = 1_100_000
-        const val MAX_TOOL_CALLS = 3
+        const val MAX_TOOL_CALLS = 1
         val ALLOWED_TOOLS = setOf("read_file", "search_files", "propose_write")
     }
 }
