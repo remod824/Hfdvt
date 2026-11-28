@@ -39,9 +39,10 @@ class AiCodingAgent(
             ?: return TurnResult.Failed("AI provider is not configured")
         val key = vault.apiKeyFor(providerId) ?: return TurnResult.Failed("Provider key is unavailable")
         if (pending.isNotEmpty()) return TurnResult.Failed("Approve or reject the pending file change first")
-        val active = conversation?.takeIf { it.providerId == providerId && it.model == model }
-            ?: Conversation(providerId, model, key, JSONArray().put(message("system", SYSTEM_PROMPT)))
-                .also { conversation = it }
+        val active = conversation?.takeIf {
+            it.providerId == providerId && it.model == model && it.apiKey == key
+        } ?: Conversation(providerId, model, key, JSONArray().put(message("system", SYSTEM_PROMPT)))
+            .also { conversation = it }
         while (active.messages.length() > MAX_HISTORY_MESSAGES) active.messages.remove(1)
         active.messages.put(message("user", prompt))
         return runLoop(active)
@@ -90,7 +91,9 @@ class AiCodingAgent(
                 active.apiKey, active.model, active.messages.toString(),
             ).getOrElse { return TurnResult.Failed(it.message?.take(240) ?: "AI request failed") }
             if (completion.toolCalls.isEmpty()) {
-                return TurnResult.Reply(completion.text.ifBlank { "The model returned an empty response." })
+                val reply = completion.text.ifBlank { "The model returned an empty response." }
+                active.messages.put(message("assistant", reply))
+                return TurnResult.Reply(reply)
             }
             val assistant = JSONObject().put("role", "assistant")
                 .put("content", completion.text.ifBlank { JSONObject.NULL })
