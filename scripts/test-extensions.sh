@@ -32,14 +32,16 @@ SH
 chmod +x "$TMP/fakebin/curl"
 REAL_PATH="$PATH"
 export HOME="$TMP/home"
-FAKE_CAPTURE="$TMP/captured-headers" FAKE_QUERY="$TMP/captured-query" PATH="$TMP/fakebin:$PATH" sh "$API" GET 'https://example.com?token=do-not-store' $'Accept: application/json\nX-Test: yes' "" $'page=2\nfilter=hello world' > "$TMP/response"
+FAKE_CAPTURE="$TMP/captured-headers" FAKE_QUERY="$TMP/captured-query" PATH="$TMP/fakebin:$PATH" sh "$API" GET 'https://user:password@example.com?token=do-not-store' $'Accept: application/json\nX-Test: yes' "" $'page=2\nfilter=hello world' > "$TMP/response"
 grep -q 'HTTP_STATUS=200' "$TMP/response"
 grep -q 'Content-Type: application/json' "$TMP/response"
 grep -q 'Set-Cookie: \[REDACTED\]' "$TMP/response"
+grep -q 'Authorization: [REDACTED]' "$TMP/response"
 grep -q '"ok": true' "$TMP/response"
 [ "$(wc -l < "$TMP/captured-headers")" -eq 2 ] || { echo "multiple request headers were not passed" >&2; exit 1; }
 [ "$(wc -l < "$TMP/captured-query")" -eq 2 ] || { echo "query parameters were not passed" >&2; exit 1; }
 grep -q 'https://example.com' "$HOME/.nexadev/api-history.tsv"
+if grep -q 'user:password' "$HOME/.nexadev/api-history.tsv"; then echo "URL credentials leaked into history" >&2; exit 1; fi
 if grep -q 'do-not-store\|hello world\|filter=' "$HOME/.nexadev/api-history.tsv"; then echo "query secrets leaked into history" >&2; exit 1; fi
 sh "$HISTORY" show > "$TMP/history"
 grep -q 'Recent requests' "$TMP/history"
