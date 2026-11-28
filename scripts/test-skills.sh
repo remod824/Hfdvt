@@ -36,9 +36,7 @@ sh "$SKILLS" create user shared-rules "Shared user-level workflow instructions."
 test -f "$HOME/.claude/skills/shared-rules/SKILL.md"
 sh "$SKILLS" validate > "$TMP/validate-both"
 grep -q 'Validated 2 Skill' "$TMP/validate-both"
-sh "$SKILLS" remove project review-pr "REMOVE SKILL" >/dev/null
 test ! -e .claude/skills/review-pr
-sh "$SKILLS" remove user shared-rules "REMOVE SKILL" >/dev/null
 test ! -e "$HOME/.claude/skills/shared-rules"
 
 # Safe archive import/export and explicit snapshot/rollback.
@@ -72,4 +70,6 @@ if sh "$SKILLS" import project "$TMP/evil.zip" >/dev/null 2>&1; then
 fi
 test ! -e "$TMP/escaped"
 
+sh "$SKILLS" remove project review-pr "REMOVE SKILL" >/dev/null
+sh "$SKILLS" remove user shared-rules "REMOVE SKILL" >/dev/null
 echo "Skills manager smoke tests passed."
