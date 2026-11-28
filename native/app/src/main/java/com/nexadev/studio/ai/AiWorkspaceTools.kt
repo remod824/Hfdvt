@@ -187,8 +187,8 @@ class AiWorkspaceTools(workspace: File) {
         const val MAX_SCANNED_FILES = 5000
         const val MAX_LINE_CHARS = 1000
         const val MAX_DIFF_CHARS = 64 * 1024
-        val IGNORED_DIRS = setOf(".git", ".ssh", ".npm", ".gradle", "node_modules", "build", ".idea")
-        val BLOCKED_DIRS = IGNORED_DIRS + setOf(".aws", ".azure", ".config", ".docker", ".gnupg")
+        val IGNORED_DIRS = setOf(".git", ".ssh", ".npm", ".gradle", "node_modules", "build", ".idea", ".aws", ".azure", ".config", ".docker", ".gnupg")
+        val BLOCKED_DIRS = IGNORED_DIRS
         val SENSITIVE_NAMES = setOf("id_rsa", "id_ed25519", "credentials", "credentials.json",
             "secrets.json", "local.properties", ".npmrc", ".pypirc", "gradle.properties",
             ".netrc", ".git-credentials", "known_hosts")
