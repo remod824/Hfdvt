@@ -88,7 +88,7 @@ automated tests, and device-level verification exist.
 ## Release gates
 
 1. CI unit tests pass on the pinned source revision.
-2. Debug APK builds and its SHA-256 is published with required license notices.
+2. Only after parity and device gates pass, explicitly enable NEXADEV_RELEASE_READY; then the debug APK and its SHA-256 are published with required license notices.
 3. Instrumented tests pass on supported Android versions and arm64 hardware.
 4. Every user-facing feature above has a reproducible acceptance test.
 5. No release is described as PolyDev-complete while any required parity item remains open.
