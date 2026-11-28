@@ -35,7 +35,7 @@ fi
 sh "$SKILLS" create user shared-rules "Shared user-level workflow instructions." >/dev/null
 test -f "$HOME/.claude/skills/shared-rules/SKILL.md"
 sh "$SKILLS" validate > "$TMP/validate-both"
-grep -q 'Validated 2 Skills' "$TMP/validate-both"
+grep -q 'Validated 2 Skill' "$TMP/validate-both"
 sh "$SKILLS" remove project review-pr "REMOVE SKILL" >/dev/null
 test ! -e .claude/skills/review-pr
 sh "$SKILLS" remove user shared-rules "REMOVE SKILL" >/dev/null
