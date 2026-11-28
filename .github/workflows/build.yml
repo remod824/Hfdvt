@@ -19,7 +19,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ravibh5522/easyIDE
-          ref: main
+          ref: 8d339ebaf3bb02ceec9516dcf440456f2977e093
           path: upstream
           fetch-depth: 1
       - name: Set up JDK
