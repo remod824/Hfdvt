@@ -32,10 +32,12 @@ automated tests, and device-level verification exist.
 - [ ] Version display, explicit upgrade controls, combined toolchain presets and device verification
 - [x] Template launchers implemented for HTML/CSS/JS, React/Vite, Vue/Vite, Svelte/Vite, Next.js, Express, NestJS and Go (opt-in extension; real framework installs and device checks remain open).
 - [x] Initial API Workbench extension: HTTP methods, URL, one optional header/body, status, response headers, elapsed time and bounded response body; secrets are not persisted.
-- [x] Initial Preview Server Manager extension: explicit start/status/stop/log commands with PID/log tracking under the Linux home directory.
+- [x] Initial Preview Server Manager extension: explicit start/status/stop/log commands with PID/log tracking, listening-port verification, collision detection and process-group cleanup (automated smoke tests added).
+- [x] Project AI scaffold: AGENTS.md, a Claude Code Skill and a review-before-activation MCP filesystem example; this is project configuration scaffolding, not an MCP runtime.
 - [ ] Framework install/build/launch/reopen smoke tests on arm64 Android; error recovery and offline handling
 - [ ] Preview manager: embedded WebView, hot reload UI, port verification, process-tree cleanup and lifecycle/device tests
-- [ ] Template smoke tests: create, install dependencies, build, launch and reopen
+- [x] Isolated smoke tests for all eight template launchers and safe AI-config scaffold creation (mocked package managers; not real dependency installs)
+- [ ] Template smoke tests: real dependency install, build, launch and reopen on arm64 Android
 
 ### 2. AI coding agent
 - [ ] Provider-neutral model settings and secure API-key storage
@@ -74,7 +76,8 @@ automated tests, and device-level verification exist.
 
 ### 7. Extensibility and quality
 - [ ] MCP server registry with permission prompts and tool allowlists
-- [ ] Project-level Skills with reviewable instructions and scoped file access
+- [x] Project-level AGENTS.md and Claude Code Skill starter with reviewable safety instructions
+- [ ] Native Skills manager with versioning, scope controls and validation
 - [ ] Optional reviewer/test agents with bounded tool permissions
 - [ ] Accessibility, localization, low-memory and small-screen regression tests
 - [ ] Crash recovery, backup/restore and migration tests
