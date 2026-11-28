@@ -72,10 +72,12 @@ jobs:
           templates = Path("services/mobile/app/src/main/assets/extension-samples/nexadev.templates")
           template_manifest = json.loads((templates / "package.json").read_text())
           assert template_manifest["name"] == "templates"
-          assert len(template_manifest["contributes"]["commands"]) == 8
+          assert len(template_manifest["contributes"]["commands"]) == 9
           create_script = templates / "bin/create.sh"
+          ai_script = templates / "bin/init-ai.sh"
           import subprocess
           subprocess.run(["sh", "-n", str(create_script)], check=True)
+          subprocess.run(["sh", "-n", str(ai_script)], check=True)
           script_text = create_script.read_text()
           for kind in ("html", "next", "express", "nest", "go"):
               assert f"  {kind})" in script_text, kind
