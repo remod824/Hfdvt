@@ -53,9 +53,9 @@ def validate_skill(folder, expected_name):
     if len(parts) != 3:
         fail("Malformed YAML front matter.")
     front = parts[1]
-    name = re.search(r'(?m)^name:\s*["\']?([a-z0-9-]+)["\']?\s*, front)
+    name = re.search(r"(?m)^name:\s*['\"]?([a-z0-9-]+)['\"]?\s*$", front)
     desc = re.search(r"(?m)^description:\s*(.+)$", front)
-    version = re.search(r'(?m)^version:\s*["\']?([0-9]+\.[0-9]+\.[0-9]+)["\']?\s*, front)
+    version = re.search(r"(?m)^version:\s*['\"]?([0-9]+\.[0-9]+\.[0-9]+)['\"]?\s*$", front)
     if not name or name.group(1) != expected_name:
         fail("Skill name must match its folder name.")
     if not desc or not desc.group(1).strip() or len(desc.group(1).strip()) > 1024:
@@ -220,7 +220,7 @@ if __name__ == "__main__":
     main(sys.argv[1:])
 , front)
     desc = re.search(r"(?m)^description:\s*(.+)$", front)
-    version = re.search(r"(?m)^version:\s*['""]?([0-9]+\.[0-9]+\.[0-9]+)['""]?\s*$", front)
+    version = re.search(r"(?m)^version:\s*['\"]?([0-9]+\.[0-9]+\.[0-9]+)['\"]?\s*$", front)
     if not name or name.group(1) != expected_name:
         fail("Skill name must match its folder name.")
     if not desc or not desc.group(1).strip() or len(desc.group(1).strip()) > 1024:
@@ -548,7 +548,7 @@ if __name__ == "__main__":
     main(sys.argv[1:])
 , front)
     desc = re.search(r"(?m)^description:\s*(.+)$", front)
-    version = re.search(r'(?m)^version:\s*["\']?([0-9]+\.[0-9]+\.[0-9]+)["\']?\s*, front)
+    version = re.search(r"(?m)^version:\s*['\"]?([0-9]+\.[0-9]+\.[0-9]+)['\"]?\s*$", front)
     if not name or name.group(1) != expected_name:
         fail("Skill name must match its folder name.")
     if not desc or not desc.group(1).strip() or len(desc.group(1).strip()) > 1024:
