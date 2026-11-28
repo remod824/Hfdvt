@@ -76,7 +76,7 @@ jobs:
           subprocess.run(["sh", "-n", str(create_script)], check=True)
           script_text = create_script.read_text()
           for kind in ("html", "react", "vue", "svelte", "next", "express", "nest", "go"):
-              assert f'"{kind}")' in script_text, kind
+              assert f"  {kind})" in script_text, kind
           print("Branding, NexaDev AI and 8 project template checks passed.")
           PY
           cat validation.log
