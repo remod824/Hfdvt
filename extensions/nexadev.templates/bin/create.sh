@@ -26,11 +26,12 @@ EOF
     ;;
   react|vue|svelte)
     command -v npm >/dev/null 2>&1 || { echo "Node.js/npm is missing. Create a Node.js environment first." >&2; exit 4; }
-    npm create vite@latest "$name" -- --template "$kind"
+    npm create vite@latest "$name" -- --template "$kind" --no-interactive
+    npm install --prefix "$name"
     ;;
   next)
     command -v npx >/dev/null 2>&1 || { echo "Node.js/npm is missing. Create a Node.js environment first." >&2; exit 4; }
-    npx --yes create-next-app@latest "$name" --typescript --eslint --app --src-dir --use-npm --no-tailwind --no-import-alias
+    npx --yes create-next-app@latest "$name" --yes --typescript --eslint --app --src-dir --use-npm --no-tailwind --no-import-alias
     ;;
   express)
     command -v npm >/dev/null 2>&1 || { echo "Node.js/npm is missing. Create a Node.js environment first." >&2; exit 4; }
@@ -51,7 +52,8 @@ EOF
     ;;
   nest)
     command -v npx >/dev/null 2>&1 || { echo "Node.js/npm is missing. Create a Node.js environment first." >&2; exit 4; }
-    npx --yes @nestjs/cli new "$name" --package-manager npm --skip-git --strict
+    npx --yes @nestjs/cli new "$name" --package-manager npm --skip-git --strict --skip-install
+    npm install --prefix "$name"
     ;;
   go)
     command -v go >/dev/null 2>&1 || { echo "Go is missing. Install Go in the Linux environment first." >&2; exit 4; }
