@@ -166,5 +166,18 @@ sample_test.write_text(test_text)
 
 session_text = session.read_text().replace("agent=echo", "agent=not-configured").replace("&& agent=claude", "&& agent=claude")
 session.write_text(session_text)
+# Add the native AI provider layer: encrypted credentials and OpenAI-compatible transport.
+ai_source = Path("native/app/src/main/java/com/nexadev/studio/ai")
+ai_target = APP / "src/main/java/com/nexadev/studio/ai"
+if not ai_source.is_dir():
+    raise SystemExit(f"Missing native AI provider source: {ai_source}")
+ai_target.mkdir(parents=True, exist_ok=True)
+for source in sorted(ai_source.glob("*.kt")):
+    destination = ai_target / source.name
+    if destination.exists():
+        raise SystemExit(f"Refusing to overwrite existing native AI source: {destination}")
+    destination.write_text(source.read_text())
+if {p.name for p in ai_source.glob("*.kt")} != {"AiProviderVault.kt", "AiProviderClient.kt"}:
+    raise SystemExit("Native AI provider source set is incomplete or unexpected.")
 print("NexaDev branding, AI sample pack, project-template sample pack and updated acceptance tests applied.")
 PY
