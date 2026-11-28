@@ -30,7 +30,14 @@ class AiCodingAgent(
     private val pendingCallIds = linkedMapOf<String, String>()
 
     @Synchronized
-    fun runTurn(providerId: String, model: String, prompt: String): TurnResult {
+    fun runTurn(providerId: String, model: String, prompt: String): TurnResult =
+        runTurnInternal(providerId, model, prompt, {})
+
+    @Synchronized
+    fun runTurnStreaming(providerId: String, model: String, prompt: String, onText: (String) -> Unit): TurnResult =
+        runTurnInternal(providerId, model, prompt, onText)
+
+    private fun runTurnInternal(providerId: String, model: String, prompt: String, onText: (String) -> Unit): TurnResult {
         if (prompt.isBlank() || prompt.length > MAX_PROMPT_CHARS) return TurnResult.Failed("Prompt is empty or too long")
         if (model.isBlank() || model.length > 256 || model.any { it.isISOControl() }) {
             return TurnResult.Failed("Invalid model")
@@ -45,7 +52,7 @@ class AiCodingAgent(
             .also { conversation = it }
         while (active.messages.length() > MAX_HISTORY_MESSAGES) active.messages.remove(1)
         active.messages.put(message("user", prompt))
-        return runLoop(active)
+        return runLoop(active, onText)
     }
 
     /** Applies a reviewed proposal and resumes the same model conversation. */
@@ -59,7 +66,7 @@ class AiCodingAgent(
         pending.remove(proposalId)
         pendingCallIds.remove(proposalId)
         active.messages.put(toolMessage(callId, "Approved and applied. Change id: $applied"))
-        return runLoop(active)
+        return runLoop(active, onText)
     }
 
     /** Rejects a proposal and lets the model continue without writing the file. */
@@ -71,7 +78,7 @@ class AiCodingAgent(
         val active = conversation ?: return TurnResult.Failed("Conversation is no longer available")
         workspace.discard(proposalId)
         active.messages.put(toolMessage(callId, "The user rejected this proposed file change. Do not retry the same edit unless asked."))
-        return runLoop(active)
+        return runLoop(active, onText)
     }
 
     /** Clears local conversation context and pending review state without touching project files. */
@@ -83,12 +90,12 @@ class AiCodingAgent(
         conversation = null
     }
 
-    private fun runLoop(active: Conversation): TurnResult {
+    private fun runLoop(active: Conversation, onText: (String) -> Unit): TurnResult {
         repeat(MAX_TOOL_ROUNDS) {
-            val completion = client.completeWithTools(
+            val completion = client.completeWithToolsStreaming(
                 vault.profiles().firstOrNull { it.id == active.providerId }?.baseUrl
                     ?: return TurnResult.Failed("AI provider was removed"),
-                active.apiKey, active.model, active.messages.toString(),
+                active.apiKey, active.model, active.messages.toString(), onText,
             ).getOrElse { return TurnResult.Failed(it.message?.take(240) ?: "AI request failed") }
             if (completion.toolCalls.isEmpty()) {
                 val reply = completion.text.ifBlank { "The model returned an empty response." }
