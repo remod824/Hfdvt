@@ -60,7 +60,7 @@ jobs:
           assert package["name"] == "nexadev-agent", package["name"]
           assert package["displayName"] == "NexaDev AI", package["displayName"]
           assert package["publisher"] == "nexadev", package["publisher"]
-          send = (app / "assets/extensions/easyide.nexadev-agent/bin/send.sh").read_text()
+          send = (app / "assets/extension-samples/nexadev.nexadev-agent/bin/send.sh").read_text()
           assert "AI provider not configured:" in send
           assert "echo agent:" not in send
           strings = (app / "res/values/strings.xml").read_text()
