@@ -23,8 +23,10 @@ This is a staged engineering project, not a claim that every PolyDev feature alr
 - [x] Initial local dev-server process manager and API request workbench (opt-in extensions; limited first version)
 - [ ] Embedded WebView preview, process lifecycle recovery, API collections and encrypted environment profiles
 - [ ] GitHub sign-in/clone/push and credential-safe Git operations
-- [ ] Project templates for React, Vue, Svelte, Next.js, backend APIs and plain web
-- [ ] API tester and environment-variable management
+- [x] Initial project templates for HTML, React, Vue, Svelte, Next.js, Express, NestJS and Go (limited first version)
+- [x] Initial API request tool and local preview process manager (limited first version)
+- [x] Project-level AI instructions, a Claude Code Skill and a review-before-activation MCP example
+- [ ] Full API collections, encrypted environment profiles and built-in MCP runtime
 - [ ] Deployment integrations (Vercel / Cloudflare Pages) with explicit user approval
 - [ ] MCP servers, project skills and delegated review/test agents
 - [ ] Device testing, regression suite, accessibility and performance checks
