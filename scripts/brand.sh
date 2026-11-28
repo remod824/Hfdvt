@@ -10,6 +10,7 @@ python3 - "$GRADLE" "$STRINGS" "$RES" <<'PY'
 from pathlib import Path
 import sys
 gradle, strings, res = map(Path, sys.argv[1:])
+APP = gradle.parent
 g = gradle.read_text()
 old = 'applicationId = (project.findProperty("easyide.applicationId") as String?) ?: "dev.easyide.app"'
 new = 'applicationId = (project.findProperty("nexadev.applicationId") as String?) ?: "com.nexadev.studio"'
