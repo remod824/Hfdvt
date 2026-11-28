@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
-action=\${1:-show}
-file="\${HOME:-/tmp}/.nexadev/api-history.tsv"
+action=${1:-show}
+file="${HOME:-/tmp}/.nexadev/api-history.tsv"
 case "$action" in
   show)
     if [ ! -s "$file" ]; then echo "No API request history yet."; exit 0; fi
@@ -11,7 +11,7 @@ case "$action" in
     done
     ;;
   clear)
-    [ "\${2:-}" = "CLEAR API HISTORY" ] || { echo "Confirmation phrase did not match; history was not changed." >&2; exit 2; }
+    [ "${2:-}" = "CLEAR API HISTORY" ] || { echo "Confirmation phrase did not match; history was not changed." >&2; exit 2; }
     rm -f "$file"
     echo "API request history cleared."
     ;;
