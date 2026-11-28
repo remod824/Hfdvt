@@ -25,7 +25,7 @@ while [ "$#" -gt 0 ]; do
     *) shift ;;
   esac
 done
-printf 'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nSet-Cookie: secret=hidden\r\n\r\n' > "$headers"
+printf 'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nSet-Cookie: secret=hidden\r\nAuthorization: Bearer response-secret\r\n\r\n' > "$headers"
 printf '{"ok":true}' > "$body"
 printf 'HTTP_STATUS=200\nTOTAL_TIME_SECONDS=0.012\n'
 SH
