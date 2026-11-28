@@ -6,7 +6,7 @@ import org.json.JSONObject
 data class AiToolCall(val id: String, val name: String, val arguments: JSONObject)
 data class AiCompletion(val text: String, val toolCalls: List<AiToolCall>)
 
-/** Bounded, approval-first coding-agent loop. It never executes shell commands or network tools. */
+/** Bounded, approval-first coding agent with an in-memory conversation and resumable approvals. */
 class AiCodingAgent(
     private val vault: AiProviderVault,
     private val client: AiProviderClient,
@@ -18,19 +18,76 @@ class AiCodingAgent(
         data class Failed(val message: String) : TurnResult
     }
 
-    private val pending = linkedMapOf<String, AiWorkspaceTools.ProposedChange>()
+    private data class Conversation(
+        val providerId: String,
+        val model: String,
+        val apiKey: String,
+        val messages: JSONArray,
+    )
 
+    private var conversation: Conversation? = null
+    private val pending = linkedMapOf<String, AiWorkspaceTools.ProposedChange>()
+    private val pendingCallIds = linkedMapOf<String, String>()
+
+    @Synchronized
     fun runTurn(providerId: String, model: String, prompt: String): TurnResult {
         if (prompt.isBlank() || prompt.length > MAX_PROMPT_CHARS) return TurnResult.Failed("Prompt is empty or too long")
+        if (model.isBlank() || model.length > 256 || model.any { it.isISOControl() }) {
+            return TurnResult.Failed("Invalid model")
+        }
         val profile = vault.profiles().firstOrNull { it.id == providerId }
             ?: return TurnResult.Failed("AI provider is not configured")
         val key = vault.apiKeyFor(providerId) ?: return TurnResult.Failed("Provider key is unavailable")
-        val messages = JSONArray()
-            .put(message("system", SYSTEM_PROMPT))
-            .put(message("user", prompt))
+        val active = conversation?.takeIf { it.providerId == providerId && it.model == model }
+            ?: Conversation(providerId, model, key, JSONArray().put(message("system", SYSTEM_PROMPT)))
+                .also { conversation = it }
+        if (pending.isNotEmpty()) return TurnResult.Failed("Approve or reject the pending file change first")
+        active.messages.put(message("user", prompt))
+        return runLoop(active)
+    }
+
+    /** Applies a reviewed proposal and resumes the same model conversation. */
+    @Synchronized
+    fun approveAndContinue(proposalId: String): TurnResult {
+        val proposal = pending[proposalId] ?: return TurnResult.Failed("No pending proposal with this ID")
+        val callId = pendingCallIds[proposalId] ?: return TurnResult.Failed("Approval context is unavailable")
+        val active = conversation ?: return TurnResult.Failed("Conversation is no longer available")
+        val applied = workspace.approve(proposalId)
+            .getOrElse { return TurnResult.Failed(it.message?.take(240) ?: "Could not apply the approved change") }
+        pending.remove(proposalId)
+        pendingCallIds.remove(proposalId)
+        active.messages.put(toolMessage(callId, "Approved and applied. Change id: $applied"))
+        return runLoop(active)
+    }
+
+    /** Rejects a proposal and lets the model continue without writing the file. */
+    @Synchronized
+    fun rejectAndContinue(proposalId: String): TurnResult {
+        if (pending.remove(proposalId) == null) return TurnResult.Failed("No pending proposal with this ID")
+        val callId = pendingCallIds.remove(proposalId)
+            ?: return TurnResult.Failed("Approval context is unavailable")
+        val active = conversation ?: return TurnResult.Failed("Conversation is no longer available")
+        workspace.discard(proposalId)
+        active.messages.put(toolMessage(callId, "The user rejected this proposed file change. Do not retry the same edit unless asked."))
+        return runLoop(active)
+    }
+
+    /** Clears local conversation context and pending review state without touching project files. */
+    @Synchronized
+    fun clearConversation() {
+        pending.keys.toList().forEach(workspace::discard)
+        pending.clear()
+        pendingCallIds.clear()
+        conversation = null
+    }
+
+    private fun runLoop(active: Conversation): TurnResult {
         repeat(MAX_TOOL_ROUNDS) {
-            val completion = client.completeWithTools(profile.baseUrl, key, model, messages.toString())
-                .getOrElse { return TurnResult.Failed(it.message?.take(240) ?: "AI request failed") }
+            val completion = client.completeWithTools(
+                vault.profiles().firstOrNull { it.id == active.providerId }?.baseUrl
+                    ?: return TurnResult.Failed("AI provider was removed"),
+                active.apiKey, active.model, active.messages.toString(),
+            ).getOrElse { return TurnResult.Failed(it.message?.take(240) ?: "AI request failed") }
             if (completion.toolCalls.isEmpty()) {
                 return TurnResult.Reply(completion.text.ifBlank { "The model returned an empty response." })
             }
@@ -43,33 +100,20 @@ class AiCodingAgent(
                                 .put("arguments", call.arguments.toString())))
                     }
                 })
-            messages.put(assistant)
+            active.messages.put(assistant)
             for (call in completion.toolCalls) {
-                val result = executeReadOnlyOrPropose(call)
-                when (result) {
+                when (val result = executeReadOnlyOrPropose(call)) {
                     is ToolResult.Proposal -> {
                         pending[result.proposal.id] = result.proposal
+                        pendingCallIds[result.proposal.id] = call.id
                         return TurnResult.ApprovalRequired(result.proposal)
                     }
-                    is ToolResult.Output -> messages.put(toolMessage(call.id, result.value))
-                    is ToolResult.Error -> messages.put(toolMessage(call.id, "Tool error: ${result.value}"))
+                    is ToolResult.Output -> active.messages.put(toolMessage(call.id, result.value))
+                    is ToolResult.Error -> active.messages.put(toolMessage(call.id, "Tool error: ${result.value}"))
                 }
             }
         }
         return TurnResult.Failed("The agent reached the tool-call limit. Review the current result and try a narrower task.")
-    }
-
-    fun approve(proposalId: String): Result<String> = runCatching {
-        require(pending.containsKey(proposalId)) { "No pending proposal with this ID" }
-        val applied = workspace.approve(proposalId)
-        pending.remove(proposalId)
-        applied
-    }
-
-    fun reject(proposalId: String): Boolean {
-        if (pending.remove(proposalId) == null) return false
-        workspace.discard(proposalId)
-        return true
     }
 
     private sealed interface ToolResult {
