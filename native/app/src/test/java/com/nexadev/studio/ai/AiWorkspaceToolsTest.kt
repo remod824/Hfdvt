@@ -50,6 +50,32 @@ class AiWorkspaceToolsTest {
         } finally { root.deleteRecursively() }
     }
 
+    @Test fun refusesSensitiveFilesAndDoesNotIndexThem() {
+        val root = Files.createTempDirectory("nexadev-workspace").toFile()
+        try {
+            root.resolve(".env").writeText("API_KEY=secret")
+            root.resolve("config.json").writeText("visible marker")
+            val tools = AiWorkspaceTools(root)
+            assertThrows(IllegalArgumentException::class.java) { tools.readFile(".env") }
+            assertThrows(IllegalArgumentException::class.java) {
+                tools.proposeWrite(".env", "API_KEY=replaced")
+            }
+            assertTrue(tools.searchFiles("secret").isEmpty())
+            assertEquals(1, tools.searchFiles("visible").size)
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test fun searchSkipsSymlinkedFiles() {
+        val root = Files.createTempDirectory("nexadev-workspace").toFile()
+        val outside = Files.createTempFile("nexadev-secret", ".txt").toFile()
+        try {
+            outside.writeText("external marker")
+            Files.createSymbolicLink(root.resolve("external.txt").toPath(), outside.toPath())
+            val tools = AiWorkspaceTools(root)
+            assertTrue(tools.searchFiles("external marker").isEmpty())
+        } finally { root.deleteRecursively(); outside.delete() }
+    }
+
     @Test fun searchReturnsWorkspaceRelativeMatches() {
         val root = Files.createTempDirectory("nexadev-workspace").toFile()
         try {
