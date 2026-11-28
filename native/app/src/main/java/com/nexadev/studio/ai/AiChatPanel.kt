@@ -56,6 +56,7 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var proposal by remember { mutableStateOf<AiWorkspaceTools.ProposedChange?>(null) }
+    var undoAvailable by remember { mutableStateOf(agent.hasUndo()) }
     var pendingTest by remember { mutableStateOf<AiCommandRunner.TestTask?>(null) }
     var pendingDeleteProvider by remember { mutableStateOf<String?>(null) }
     var testOutput by remember { mutableStateOf("") }
@@ -131,7 +132,7 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                             }
                             discoveredModels = result.getOrElse { emptyList() }
                             if (discoveredModels.isNotEmpty() && model.isBlank()) model = discoveredModels.first()
-                            status = if (discoveredModels.isEmpty()) result.exceptionOrNull()?.message ?: "Модели не найдены" else "Найдено моделей: \${discoveredModels.size}"
+                            status = if (discoveredModels.isEmpty()) result.exceptionOrNull()?.message ?: "Модели не найдены" else "Найдено моделей: ${discoveredModels.size}"
                             busy = false
                         }
                     }) { Text("Загрузить модели") }
@@ -158,14 +159,16 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                 }, modifier = Modifier.fillMaxWidth()) { Text("Отправить") }
 
                 proposal?.let { change ->
-                    Text("Изменение ожидает подтверждения: \${change.path}", style = MaterialTheme.typography.titleSmall)
+                    Text("Изменение ожидает подтверждения: ${change.path}", style = MaterialTheme.typography.titleSmall)
                     Text(change.diff, modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(enabled = !busy, onClick = {
                             busy = true
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) { agent.approveAndContinue(change.id) { chunk -> scope.launch { streamingText += chunk } } }
-                                proposal = null; handle(result); busy = false
+                                proposal = if (agent.hasPendingProposal(change.id)) change else null
+                                undoAvailable = agent.hasUndo()
+                                handle(result); busy = false
                             }
                         }) { Text("Применить") }
                         OutlinedButton(enabled = !busy, onClick = {
@@ -176,6 +179,21 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                             }
                         }) { Text("Отклонить") }
                     }
+                }
+
+                if (undoAvailable) {
+                    OutlinedButton(enabled = !busy, onClick = {
+                        busy = true
+                        scope.launch {
+                            runCatching { withContext(Dispatchers.IO) { agent.undoLastApplied() } }
+                                .onSuccess { undone ->
+                                    undoAvailable = agent.hasUndo()
+                                    status = if (undone) "Последнее изменение отменено" else "Нет изменений для отмены"
+                                }
+                                .onFailure { status = it.message ?: "Не удалось отменить изменение" }
+                            busy = false
+                        }
+                    }) { Text("Отменить последнее изменение") }
                 }
 
                 val tasks = runner.availableTasks()
@@ -224,7 +242,7 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
         AlertDialog(
             onDismissRequest = { pendingTest = null },
             title = { Text("Подтвердить запуск тестов?") },
-            text = { Text("Запустить фиксированную команду \${task.command} в текущем проекте? Тайм-аут — 2 минуты.") },
+            text = { Text("Запустить фиксированную команду ${task.command} в текущем проекте? Тайм-аут — 2 минуты.") },
             confirmButton = {
                 TextButton(onClick = {
                     pendingTest = null; busy = true; testOutput = ""; testExit = null
