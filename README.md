@@ -47,9 +47,9 @@ No zero-bug claim is made.
 ## Build and verification
 
 GitHub Actions checks the build recipe and extensions, runs smoke tests, Android unit tests
-and Android lint. APK compilation is gated and remains skipped until parity and device
-checks are complete and the repository variable `NEXADEV_RELEASE_READY` is explicitly set
-to `true`.
+and Android lint. APK compilation, collection and upload remain gated until all parity
+and device checks are complete and both repository variables `NEXADEV_PARITY_COMPLETE`
+and `NEXADEV_RELEASE_READY` are explicitly set to `true`.
 
 ## Upstream and licensing
 
