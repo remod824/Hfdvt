@@ -66,7 +66,7 @@ class AiCodingAgent(
         pending.remove(proposalId)
         pendingCallIds.remove(proposalId)
         active.messages.put(toolMessage(callId, "Approved and applied. Change id: $applied"))
-        return runLoop(active, onText)
+        return runLoop(active, {})
     }
 
     /** Rejects a proposal and lets the model continue without writing the file. */
