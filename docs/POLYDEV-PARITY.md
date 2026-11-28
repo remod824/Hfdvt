@@ -43,7 +43,8 @@ automated tests, and device-level verification exist.
 - [ ] Template smoke tests: real dependency install, build, launch and reopen on arm64 Android
 
 ### 2. AI coding agent
-- [ ] Provider-neutral model settings and secure API-key storage
+- [x] Android Keystore-backed provider credential vault and provider-neutral OpenAI-compatible model discovery/chat transport (native service layer; settings UI and agent wiring remain open)
+- [ ] Provider settings UI, model selection, connection diagnostics and secure API-key lifecycle integration
 - [ ] Project-aware file search/indexing with explicit workspace scope
 - [ ] Tool calls for read/write/patch/move files and run tests/commands
 - [ ] Plan preview and user approval before destructive or network actions
