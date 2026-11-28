@@ -65,16 +65,7 @@
             "type": "showInputBox",
             "id": "body",
             "prompt": "Optional request body (JSON or text)",
-            "value": "",
-            "command": [
-              "sh",
-              "${extensionPath}/bin/request.sh",
-              "${input:method}",
-              "${input:url}",
-              "${input:headers}",
-              "${input:body}",
-              "${input:query}"
-            ]
+            "value": ""
           },
           {
             "type": "sandboxExec",
@@ -84,7 +75,8 @@
               "${input:method}",
               "${input:url}",
               "${input:headers}",
-              "${input:body}"
+              "${input:body}",
+              "${input:query}"
             ],
             "cwd": "${workspaceFolder}",
             "output": "capture",
