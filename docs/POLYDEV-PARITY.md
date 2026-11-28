@@ -30,8 +30,11 @@ automated tests, and device-level verification exist.
 - [ ] First-run Ubuntu setup with progress, retry, integrity checks and recovery
 - [x] Upstream has Ubuntu + Node.js/npm and Ubuntu + Python/pip presets; NexaDev adds a dedicated Ubuntu + Go preset.
 - [ ] Version display, explicit upgrade controls, combined toolchain presets and device verification
-- [x] Template launchers implemented for HTML/CSS/JS, React/Vite, Vue/Vite, Svelte/Vite, Next.js, Express, NestJS and Go.
+- [x] Template launchers implemented for HTML/CSS/JS, React/Vite, Vue/Vite, Svelte/Vite, Next.js, Express, NestJS and Go (opt-in extension; real framework installs and device checks remain open).
+- [x] Initial API Workbench extension: HTTP methods, URL, one optional header/body, status, response headers, elapsed time and bounded response body; secrets are not persisted.
+- [x] Initial Preview Server Manager extension: explicit start/status/stop/log commands with PID/log tracking under the Linux home directory.
 - [ ] Framework install/build/launch/reopen smoke tests on arm64 Android; error recovery and offline handling
+- [ ] Preview manager: embedded WebView, hot reload UI, port verification, process-tree cleanup and lifecycle/device tests
 - [ ] Template smoke tests: create, install dependencies, build, launch and reopen
 
 ### 2. AI coding agent
@@ -44,15 +47,17 @@ automated tests, and device-level verification exist.
 - [ ] Regression tests for path traversal, secrets in logs and failed partial edits
 
 ### 3. Web preview and dev-server manager
-- [ ] Start/stop/restart dev servers with process ownership and port tracking
+- [x] Initial start/stop/status/log process manager with PID and log tracking
+- [ ] Reliable process-tree ownership, port collision detection and automatic cleanup
 - [ ] Local WebView preview with reload, viewport controls and error console
 - [ ] Hot reload where the selected framework supports it
-- [ ] Tests for port collisions, app backgrounding, process death and cleanup
+- [ ] Tests for app backgrounding, process death and cleanup
 
 ### 4. API workbench
-- [ ] HTTP methods, headers, query params and JSON/form bodies
+- [x] HTTP methods, URL, one optional header and text/JSON body in the initial extension
+- [x] Response status, headers, elapsed time and bounded body output
+- [ ] Query-parameter editor, multi-header editor, formatted JSON viewer and request history
 - [ ] Environment profiles with encrypted secrets and redaction in logs
-- [ ] Response status, headers, timing and formatted body
 - [ ] Import/export collections and repeatable request tests
 
 ### 5. Git and collaboration
