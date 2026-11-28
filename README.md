@@ -38,8 +38,9 @@ A feature is not marked complete until it is implemented and tested. No zero-bug
 ## Build and verification
 
 GitHub Actions checks out the pinned upstream branch, applies the NexaDev branding patch,
-runs unit tests, builds the debug APK and publishes the APK together with the required
-license notices and SHA-256 checksum.
+runs repository and extension checks, Android unit tests and Android lint. APK compilation
+is deliberately gated and will remain skipped until the parity checklist and device tests
+are complete and the repository variable NEXADEV_RELEASE_READY is explicitly set to true.
 
 ## Upstream and licensing
 
