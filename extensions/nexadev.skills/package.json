@@ -3,7 +3,7 @@
   "publisher": "nexadev",
   "version": "0.1.0",
   "displayName": "NexaDev Skills Manager",
-  "description": "Create, list, validate and remove project or user-scoped Markdown Skills without executing them.",
+  "description": "Create, validate, import/export and snapshot/restore project or user Markdown Skills without executing them.",
   "license": "AGPL-3.0",
   "engines": {
     "easyide": "^0.3.0"
@@ -31,6 +31,31 @@
       {
         "command": "nexadev.skills.remove",
         "title": "Remove Skill",
+        "category": "NexaDev Skills"
+      },
+      {
+        "command": "nexadev.skills.export",
+        "title": "Export Skill ZIP",
+        "category": "NexaDev Skills"
+      },
+      {
+        "command": "nexadev.skills.import",
+        "title": "Import Skill ZIP",
+        "category": "NexaDev Skills"
+      },
+      {
+        "command": "nexadev.skills.snapshot",
+        "title": "Create Skill snapshot",
+        "category": "NexaDev Skills"
+      },
+      {
+        "command": "nexadev.skills.history",
+        "title": "List Skill snapshots",
+        "category": "NexaDev Skills"
+      },
+      {
+        "command": "nexadev.skills.rollback",
+        "title": "Restore Skill snapshot",
         "category": "NexaDev Skills"
       }
     ]
@@ -124,6 +149,170 @@
               "remove",
               "${input:scope}",
               "${input:name}",
+              "${input:confirm}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
+          }
+        ]
+      },
+      "nexadev.skills.export": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "scope",
+            "prompt": "Skill scope: project or user",
+            "value": "project"
+          },
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Skill name"
+          },
+          {
+            "type": "showInputBox",
+            "id": "archive",
+            "prompt": "ZIP path inside workspace",
+            "value": "skill.zip"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/skills.sh",
+              "export",
+              "${input:scope}",
+              "${input:name}",
+              "${input:archive}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
+          }
+        ]
+      },
+      "nexadev.skills.import": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "scope",
+            "prompt": "Destination scope: project or user",
+            "value": "project"
+          },
+          {
+            "type": "showInputBox",
+            "id": "archive",
+            "prompt": "ZIP path inside workspace"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/skills.sh",
+              "import",
+              "${input:scope}",
+              "${input:archive}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
+          }
+        ]
+      },
+      "nexadev.skills.snapshot": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "scope",
+            "prompt": "Skill scope: project or user",
+            "value": "project"
+          },
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Skill name"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/skills.sh",
+              "snapshot",
+              "${input:scope}",
+              "${input:name}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
+          }
+        ]
+      },
+      "nexadev.skills.history": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "scope",
+            "prompt": "Skill scope: project or user",
+            "value": "project"
+          },
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Skill name"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/skills.sh",
+              "history",
+              "${input:scope}",
+              "${input:name}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
+          }
+        ]
+      },
+      "nexadev.skills.rollback": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "scope",
+            "prompt": "Skill scope: project or user",
+            "value": "project"
+          },
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Skill name"
+          },
+          {
+            "type": "showInputBox",
+            "id": "version",
+            "prompt": "Exact snapshot ID"
+          },
+          {
+            "type": "showInputBox",
+            "id": "confirm",
+            "prompt": "Type RESTORE SKILL VERSION"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/skills.sh",
+              "rollback",
+              "${input:scope}",
+              "${input:name}",
+              "${input:version}",
               "${input:confirm}"
             ],
             "cwd": "${workspaceFolder}",
