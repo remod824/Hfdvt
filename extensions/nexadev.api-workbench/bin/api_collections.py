@@ -146,8 +146,13 @@ def main(args):
         actual = int(match.group(1))
         if item["expectedStatus"] and actual != item["expectedStatus"]:
             fail(f"Assertion failed: expected HTTP {item['expectedStatus']}, received {actual}.", 1)
-        if item["expectedContains"] and item["expectedContains"] not in result.stdout:
-            fail("Assertion failed: expected response text was not found.", 1)
+        body_marker = "=== BODY (first 200 KB; JSON formatted when possible) ===\\n"
+        body_section = result.stdout.split(body_marker, 1)
+        if len(body_section) != 2:
+            fail("Request completed without a readable response body.", 1)
+        response_body = body_section[1]
+        if item["expectedContains"] and item["expectedContains"] not in response_body:
+            fail("Assertion failed: expected response body text was not found.", 1)
         print("API request assertions passed.")
     elif action == "export" and len(rest) == 1:
         out = Path(rest[0]).expanduser()

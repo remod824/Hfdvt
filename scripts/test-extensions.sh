@@ -99,6 +99,12 @@ sh "$COLLECTIONS" save health GET https://example.com/health 200 ok > "$TMP/coll
 sh "$COLLECTIONS" list | grep -q 'health: GET https://example.com/health'
 PATH="$TMP/fakebin:$REAL_PATH" sh "$COLLECTIONS" run health "X-API-Token: runtime-secret" "token=runtime-secret" '{"password":"runtime-secret"}' > "$TMP/collection-run"
 grep -q "API request assertions passed" "$TMP/collection-run"
+sh "$COLLECTIONS" save body-only GET https://example.com/health 200 response-secret >/dev/null
+if PATH="$TMP/fakebin:$REAL_PATH" sh "$COLLECTIONS" run body-only "" "" "" > "$TMP/header-only-assertion" 2>&1; then
+  echo "API body assertion incorrectly matched a response header" >&2
+  exit 1
+fi
+grep -q "response body text was not found" "$TMP/header-only-assertion"
 if grep -R "runtime-secret" "$HOME/.nexadev/api-collections" "$HOME/.nexadev/api-history.tsv"; then
   echo "runtime API secrets were persisted" >&2
   exit 1
