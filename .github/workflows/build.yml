@@ -41,6 +41,26 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
       - name: Apply NexaDev branding
         run: bash scripts/brand.sh upstream
+      - name: Verify NexaDev branding and agent extension
+        working-directory: upstream
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          app = Path("services/mobile/app/src/main")
+          package = json.loads((app / "assets/extensions/easyide.nexadev-agent/package.json").read_text())
+          assert package["name"] == "nexadev-agent", package["name"]
+          assert package["displayName"] == "NexaDev AI", package["displayName"]
+          assert package["publisher"] == "nexadev", package["publisher"]
+          send = (app / "assets/extensions/easyide.nexadev-agent/bin/send.sh").read_text()
+          assert "No AI provider is configured" in send
+          assert "echo agent:" not in send
+          strings = (app / "res/values/strings.xml").read_text()
+          assert 'name="app_name">NexaDev Studio</string>' in strings
+          gradle = (app / "build.gradle.kts").read_text()
+          assert 'com.nexadev.studio' in gradle
+          print("Branding and NexaDev AI extension checks passed.")
+          PY
       - name: Run unit tests
         working-directory: upstream/services/mobile
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
