@@ -45,10 +45,11 @@ automated tests, and device-level verification exist.
 ### 2. AI coding agent
 - [x] Android Keystore-backed provider credential vault and provider-neutral OpenAI-compatible model discovery/chat transport (native service layer; settings UI and agent wiring remain open)
 - [ ] Provider settings UI, model selection, connection diagnostics and secure API-key lifecycle integration
-- [ ] Project-aware file search/indexing with explicit workspace scope
-- [ ] Tool calls for read/write/patch/move files and run tests/commands
-- [ ] Plan preview and user approval before destructive or network actions
-- [ ] Unified diff review, per-file accept/reject, checkpoint and undo
+- [x] Native workspace-scoped file search/read and bounded text-file proposals; symlink/path traversal checks and size limits
+- [x] Native staged file-write approval, conflict detection, discard and guarded in-memory undo (not yet wired to agent UI)
+- [ ] Project indexing, patch/move tools, command/test execution and agent tool orchestration
+- [ ] Plan preview and user approval before destructive or network actions; multi-file approval UI
+- [ ] Production unified-diff review, per-file accept/reject and persistent checkpoints/undo
 - [ ] Context limits, cancellation, timeouts, streaming and token/cost display
 - [ ] Regression tests for path traversal, secrets in logs and failed partial edits
 
