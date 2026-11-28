@@ -65,7 +65,7 @@ jobs:
           assert "echo agent:" not in send
           strings = (app / "res/values/strings.xml").read_text()
           assert 'name="app_name">NexaDev Studio</string>' in strings
-          gradle = (app / "build.gradle.kts").read_text()
+          gradle = Path("services/mobile/app/build.gradle.kts").read_text()
           assert 'com.nexadev.studio' in gradle
           print("Branding and NexaDev AI extension checks passed.")
           PY
