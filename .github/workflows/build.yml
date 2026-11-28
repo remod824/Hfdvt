@@ -87,6 +87,8 @@ jobs:
           name: nexadev-validation-diagnostics
           path: upstream/validation.log
           if-no-files-found: ignore
+      - name: Smoke-test project template launchers
+        run: bash scripts/test-templates.sh
       - name: Run unit tests
         working-directory: upstream/services/mobile
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
