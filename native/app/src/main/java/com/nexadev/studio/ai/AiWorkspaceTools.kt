@@ -38,7 +38,7 @@ class AiWorkspaceTools(workspace: File) {
         require(root.isDirectory) { "Workspace must be an existing directory" }
     }
 
-    fun readFile(path: String): String {
+    @Synchronized fun readFile(path: String): String {
         val file = resolve(path)
         require(!isSensitive(file.name)) { "Sensitive files are not available to the AI agent" }
         require(file.isFile) { "File does not exist" }
@@ -46,19 +46,22 @@ class AiWorkspaceTools(workspace: File) {
         return file.readText(Charsets.UTF_8)
     }
 
-    fun searchFiles(query: String, maxMatches: Int = 100): List<SearchMatch> {
+    @Synchronized fun searchFiles(query: String, maxMatches: Int = 100): List<SearchMatch> {
         require(query.isNotBlank() && query.length <= 256 && query.none { it.isISOControl() })
         require(maxMatches in 1..500)
         val results = mutableListOf<SearchMatch>()
         var scannedFiles = 0
+        var scannedBytes = 0L
         root.walkTopDown().onEnter { directory ->
             directory == root || (!directory.isHidden && directory.name !in IGNORED_DIRS)
         }.filter { it.isFile && !it.isHidden && !Files.isSymbolicLink(it.toPath()) &&
                 it.canonicalFile.path.startsWith(root.path + File.separator) &&
                 !isSensitive(it.name) && it.length() <= MAX_FILE_BYTES }
             .forEach { file ->
-                if (results.size >= maxMatches || scannedFiles >= MAX_SCANNED_FILES) return@forEach
+                if (results.size >= maxMatches || scannedFiles >= MAX_SCANNED_FILES ||
+                    scannedBytes + it.length() > MAX_TOTAL_SCAN_BYTES) return@forEach
                 scannedFiles++
+                scannedBytes += it.length()
                 val relative = file.relativeTo(root).invariantSeparatorsPath
                 runCatching { file.readLines(Charsets.UTF_8) }.getOrNull()?.forEachIndexed { index, line ->
                     if (results.size < maxMatches && line.contains(query, ignoreCase = true)) {
@@ -69,7 +72,8 @@ class AiWorkspaceTools(workspace: File) {
         return results
     }
 
-    fun proposeWrite(path: String, content: String): ProposedChange {
+    @Synchronized fun proposeWrite(path: String, content: String): ProposedChange {
+        require(staged.size < MAX_PENDING_CHANGES) { "Too many pending file changes; approve or discard one first" }
         require(content.toByteArray(Charsets.UTF_8).size <= MAX_FILE_BYTES) { "Proposed file is too large" }
         val file = resolve(path)
         require(!isSensitive(file.name)) { "Sensitive files cannot be modified by the AI agent" }
@@ -84,7 +88,7 @@ class AiWorkspaceTools(workspace: File) {
     }
 
     /** Applies only the exact staged bytes, and only if the source has not changed since review. */
-    fun approve(changeId: String): String {
+    @Synchronized fun approve(changeId: String): String {
         val change = staged[changeId] ?: error("Change is missing or already handled")
         val current = if (change.file.exists()) {
             require(change.file.isFile && change.file.length() <= MAX_FILE_BYTES) { "Target changed into an unsupported file" }
@@ -102,12 +106,13 @@ class AiWorkspaceTools(workspace: File) {
         atomicWrite(change.file, change.after)
         staged.remove(changeId)
         val appliedId = UUID.randomUUID().toString()
+        if (undo.size >= MAX_UNDO_ENTRIES) undo.remove(undo.keys.first())
         undo[appliedId] = AppliedChange(change.file, change.before, sha256(change.after))
         return appliedId
     }
 
     /** Undo is allowed only while the file still contains the bytes this tool applied. */
-    fun undo(appliedChangeId: String) {
+    @Synchronized fun undo(appliedChangeId: String) {
         val change = undo[appliedChangeId] ?: error("Undo entry is missing or already used")
         requireNoSymlinkAncestors(change.file.parentFile ?: error("Invalid target parent"))
         require(!Files.isSymbolicLink(change.file.toPath()))
@@ -123,7 +128,7 @@ class AiWorkspaceTools(workspace: File) {
         undo.remove(appliedChangeId)
     }
 
-    fun discard(changeId: String) {
+    @Synchronized fun discard(changeId: String) {
         require(staged.remove(changeId) != null) { "Change is missing or already handled" }
     }
 
@@ -200,6 +205,9 @@ class AiWorkspaceTools(workspace: File) {
     private companion object {
         const val MAX_FILE_BYTES = 1024 * 1024
         const val MAX_SCANNED_FILES = 5000
+        const val MAX_TOTAL_SCAN_BYTES = 32L * 1024 * 1024
+        const val MAX_PENDING_CHANGES = 10
+        const val MAX_UNDO_ENTRIES = 20
         const val MAX_LINE_CHARS = 1000
         const val MAX_DIFF_CHARS = 64 * 1024
         val IGNORED_DIRS = setOf(".git", ".ssh", ".npm", ".gradle", "node_modules", "build", ".idea", ".aws", ".azure", ".config", ".docker", ".gnupg")
