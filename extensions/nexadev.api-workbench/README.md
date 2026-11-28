@@ -1,11 +1,14 @@
 # NexaDev API Workbench
 
-An opt-in HTTP request tool that runs inside the active project environment.
+An opt-in HTTP client that runs inside the active project environment.
 
 - Supports GET, POST, PUT, PATCH, DELETE and HEAD.
-- Accepts an HTTP(S) URL, multiple request headers (one per line) and an optional text/JSON body.
-- Validates header names and rejects control-character/header-injection attempts.
-- Shows HTTP status, elapsed time, response headers and up to 200 KB of the response body; JSON is pretty-printed when valid and Python is available.
-- Set-Cookie response values are redacted. Request headers and response bodies are temporary and are not saved by this script.
-- Do not paste credentials into shared logs or screenshots. Encrypted environment profiles, saved collections, import/export and repeatable test suites are not implemented yet.
-- Requires curl and outbound network access in the Linux environment.
+- Accepts an HTTP(S) URL, multiple request headers (one per line), query parameters (one `name=value` per line), and an optional text/JSON body.
+- Validates method, URL, header names and query parameter names; rejects control-character/header-injection attempts.
+- Sends request headers and body through a private temporary curl config/body file rather than curl command-line arguments. Temporary files are removed on exit.
+- Shows HTTP status, elapsed time, response headers and up to 200 KB of the response body; valid JSON is pretty-printed when Python is available.
+- Set-Cookie response values are redacted. Request headers, query values and bodies are never written to history.
+- Local history stores only timestamp, method, query-free URL, status and elapsed time under `~/.nexadev/api-history.tsv`; commands are available to show and clear it.
+- Request history is local to the Linux environment, not encrypted or synced. Do not treat PRoot as a security boundary.
+- Requires curl with `--url-query` support (Ubuntu 24.04 provides it) and outbound network access.
+- Not implemented yet: saved request collections, import/export, encrypted environment profiles, repeatable test suites, and real-device validation.
