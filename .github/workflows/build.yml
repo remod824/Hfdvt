@@ -61,7 +61,7 @@ jobs:
           assert package["displayName"] == "NexaDev AI", package["displayName"]
           assert package["publisher"] == "nexadev", package["publisher"]
           send = (app / "assets/extension-samples/nexadev.nexadev-agent/bin/send.sh").read_text()
-          assert "AI provider not configured:" in send
+          assert "No AI provider is configured." in send
           assert "echo agent:" not in send
           strings = (app / "res/values/strings.xml").read_text()
           assert 'name="app_name">NexaDev Studio</string>' in strings
