@@ -1,13 +1,13 @@
 #!/bin/sh
-# One-shot HTTP client. Request headers and response bodies are never persisted.
+# One-shot HTTP client. Never persist request headers, query values or bodies.
 set -eu
-method=${1:-GET}
-url=${2:-}
-headers=${3:-}
-body=${4:-}
+method=\${1:-GET}
+url=\${2:-}
+headers=\${3:-}
+body=\${4:-}
+query=\${5:-}
 case "$method" in GET|POST|PUT|PATCH|DELETE|HEAD) ;; *) echo "Unsupported HTTP method" >&2; exit 2 ;; esac
 case "$url" in http://*|https://*) ;; *) echo "URL must start with http:// or https://" >&2; exit 2 ;; esac
-# Reject control characters in URL; LF is the only permitted separator in headers.
 if printf '%s' "$url" | LC_ALL=C grep '[[:cntrl:]]' >/dev/null 2>&1; then
   echo "Control characters are not allowed in URL" >&2
   exit 2
@@ -19,15 +19,28 @@ fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 set -- --disable --silent --show-error --location --proto '=http,https' --proto-redir '=http,https' --max-time 60 --max-filesize 1048576 --request "$method" --dump-header "$tmp/headers" --output "$tmp/body" --write-out 'HTTP_STATUS=%{http_code}\nTOTAL_TIME_SECONDS=%{time_total}\n' "$url"
-# Multiple headers are entered one per line. Validate field names and reject injection.
 while IFS= read -r line || [ -n "$line" ]; do
   [ -n "$line" ] || continue
   case "$line" in *:*) ;; *) echo "Each header must use Name: value format" >&2; exit 2 ;; esac
-  name=${line%%:*}
+  name=\${line%%:*}
   case "$name" in ''|*[!A-Za-z0-9-]*) echo "Invalid HTTP header name" >&2; exit 2 ;; esac
+  case "$name" in [Aa]uthorization|[Pp]roxy-[Aa]uthorization|[Cc]ookie|[Ss]et-[Cc]ookie|[Xx]-[Aa]pi-[Kk]ey)
+    echo "Sensitive headers are not supported in this initial version; use an environment secret workflow when available." >&2
+    exit 2 ;;
+  esac
   set -- "$@" --header "$line"
 done <<EOF
 $headers
+EOF
+while IFS= read -r line || [ -n "$line" ]; do
+  [ -n "$line" ] || continue
+  case "$line" in *=*) ;; *) echo "Query parameters must use name=value, one per line" >&2; exit 2 ;; esac
+  qname=\${line%%=*}
+  [ -n "$qname" ] || { echo "Query parameter name cannot be empty" >&2; exit 2; }
+  case "$qname" in *[!A-Za-z0-9_.~-]*) echo "Invalid query parameter name" >&2; exit 2 ;; esac
+  set -- "$@" --url-query "$line"
+done <<EOF
+$query
 EOF
 if [ -n "$body" ] && [ "$method" != GET ] && [ "$method" != HEAD ]; then set -- "$@" --data-binary "$body"; fi
 if curl "$@" > "$tmp/meta"; then
@@ -37,6 +50,12 @@ else
   echo "Request failed (curl exit $code). Check URL, network and TLS settings." >&2
   exit "$code"
 fi
+mkdir -p "\${HOME:-/tmp}/.nexadev"
+# Keep only method, query-free URL, status and duration; never save headers/body/query values.
+safe_url=$(printf '%s' "$url" | sed 's/[?#].*$//')
+status=$(sed -n 's/^HTTP_STATUS=//p' "$tmp/meta" | tail -n 1)
+elapsed=$(sed -n 's/^TOTAL_TIME_SECONDS=//p' "$tmp/meta" | tail -n 1)
+printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$method" "$safe_url" "$status" "$elapsed" >> "\${HOME:-/tmp}/.nexadev/api-history.tsv"
 echo "=== RESPONSE ==="
 cat "$tmp/meta"
 echo "=== HEADERS ==="
