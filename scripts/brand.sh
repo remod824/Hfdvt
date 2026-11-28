@@ -87,8 +87,47 @@ send_text = send_text.replace("echo agent:", "AI provider not configured:")
 send_text = send_text.replace("Install the claude CLI in this environment, or set easyide.nexadev-agent.command, to talk to a model.", "Install a supported CLI or configure the NexaDev AI command in extension settings.")
 send_text = send_text.replace('reply=$(sh -c "$AGENT_COMMAND" 2>&1)', 'reply=$(sh -c "$AGENT_COMMAND" 2>&1)\n  status=$?')
 send_text = send_text.replace('reply=$(claude -p "$text" 2>&1)', 'reply=$(claude -p "$text" 2>&1)\n  status=$?')
+send_text = send_text.replace(
+    """else
+  reply=$(printf 'AI provider not configured: %s\\n(Install a supported CLI or configure the NexaDev AI command in extension settings.)' "$text")
+fi
+status=$?""",
+    """else
+  reply="No AI provider is configured. Install a supported CLI or configure the NexaDev AI command in extension settings."
+  status=127
+fi"""
+)
+send_text = send_text.replace("otherwise the echo agent below", "otherwise reports that no AI provider is configured")
+send_text = send_text.replace("else to a documented **echo agent** that repeats", "else reports that no provider is configured")
+send_text = send_text.replace("else the echo agent.", "else reports that no provider is configured.")
+
 send.write_text(send_text)
 session = target / "bin/session.sh"
+
+# Keep upstream's sample-pack acceptance test aligned with the two additional opt-in samples.
+sample_test = APP / "src/test/java/dev/easyide/app/extensions/SamplePacksTest.kt"
+if not sample_test.is_file():
+    raise SystemExit(f"Missing sample-pack test: {sample_test}")
+test_text = sample_test.read_text()
+old_ids = 'assertEquals(listOf("easyide.sample-agents", "easyide.sample-chat", "easyide.sample-docker"), samples.map { it.id })'
+new_ids = 'assertEquals(listOf("easyide.sample-agents", "easyide.sample-chat", "easyide.sample-docker", "nexadev.nexadev-agent", "nexadev.templates"), samples.map { it.id })'
+old_names = 'assertEquals(listOf("Agents (sample)", "Chat (sample)", "Docker (sample)"), samples.map { it.name })'
+new_names = 'assertEquals(listOf("Agents (sample)", "Chat (sample)", "Docker (sample)", "NexaDev AI", "NexaDev Project Templates"), samples.map { it.name })'
+if old_ids not in test_text or old_names not in test_text:
+    raise SystemExit("Upstream sample-pack test changed; refusing to silently skip acceptance coverage.")
+test_text = test_text.replace(old_ids, new_ids).replace(old_names, new_names)
+needle_test = "    @Test fun `each pack validates clean with the capabilities it needs and no more`() {"
+extra_test = """    @Test fun `NexaDev sample packs validate as ordinary opt-in extensions`() {
+        assertEquals("nexadev.nexadev-agent", load("nexadev.nexadev-agent").id.value)
+        assertEquals("nexadev.templates", load("nexadev.templates").id.value)
+    }
+
+"""
+if needle_test not in test_text:
+    raise SystemExit("Could not locate sample-pack validation test insertion point.")
+test_text = test_text.replace(needle_test, extra_test + needle_test)
+sample_test.write_text(test_text)
+
 session_text = session.read_text().replace("agent=echo", "agent=not-configured").replace("&& agent=claude", "&& agent=claude")
 session.write_text(session_text)
 print("NexaDev application ID, label, adaptive launcher icon and NexaDev AI extension applied.")
