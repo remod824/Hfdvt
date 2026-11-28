@@ -17,12 +17,14 @@ This is a staged engineering project, not a claim that every PolyDev feature alr
 - [x] Dedicated NexaDev build repository and reproducible upstream checkout
 - [x] NexaDev package ID, app label and original launcher icon in the build patch
 - [x] CI unit-test and APK-build workflow
-- [ ] First boot: reliable Linux bootstrap, Node.js/npm environment preset
+- [x] Linux runtime presets for Ubuntu + Node.js/npm and Python/pip, plus NexaDev Ubuntu + Go
+- [ ] First boot: progress, retry, integrity checks, recovery and device verification
 - [ ] AI coding agent: project indexing, plan approval, multi-file tools, diff review,
       command execution, log-driven repair and undo/history
 - [x] Initial local dev-server process manager and API request workbench (opt-in extensions; limited first version)
 - [ ] Embedded WebView preview, process lifecycle recovery, API collections and encrypted environment profiles
-- [ ] GitHub sign-in/clone/push and credential-safe Git operations
+- [x] Git remote clone/fetch/pull/push and Android Keystore-backed host-token storage (GitHub PAT supported)
+- [ ] GitHub OAuth flow, merge-conflict editor and device-tested credential recovery
 - [x] Initial project templates for HTML, React, Vue, Svelte, Next.js, Express, NestJS and Go (limited first version)
 - [x] Initial API request tool and local preview process manager (limited first version)
 - [x] Project-level AI instructions, a Claude Code Skill and a review-before-activation MCP example
