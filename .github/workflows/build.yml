@@ -1,4 +1,4 @@
-name: Build NexaDev APK
+name: Build NexaDev Studio
 on:
   push:
     branches: [ main ]
@@ -6,42 +6,65 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nexadev-apk-${{ github.ref }}
+  group: nexadev-android-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  build:
+  verify-and-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - name: Checkout NexaDev build recipe
         uses: actions/checkout@v4
-      - name: Checkout upstream IDE source
+      - name: Checkout easyIDE source
         uses: actions/checkout@v4
         with:
-          repository: tyron12233/CodeAssist
+          repository: ravibh5522/easyIDE
           ref: main
           path: upstream
           fetch-depth: 1
-      - name: Set up JDK 25
+      - name: Set up JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '25'
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+          java-version: '21'
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools platforms;android-36 platforms;android-36.1 build-tools;36.0.0"
-      - name: Apply NexaDev branding and disable upstream hosted endpoints
-        run: bash scripts/brand.sh upstream
-      - name: Build NexaDev debug APK
+          packages: "platform-tools platforms;android-37"
+      - name: Install pinned Android NDK
         working-directory: upstream
-        run: ./gradlew :ide-android:assembleDebug --console=plain --stacktrace
-      - name: Upload NexaDev APK
+        run: |
+          NDK_VERSION=$(grep -oP 'ndkVersion = "\K[^"]+' services/mobile/terminal-emulator/build.gradle.kts)
+          test -n "$NDK_VERSION"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION"
+      - name: Set up Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+      - name: Apply NexaDev branding
+        run: bash scripts/brand.sh upstream
+      - name: Run unit tests
+        working-directory: upstream/services/mobile
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+      - name: Build debug APK
+        working-directory: upstream/services/mobile
+        env:
+          EASYIDE_BUILD_NUMBER: ${{ github.run_number }}
+          EASYIDE_GIT_SHA: ${{ github.sha }}
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Collect APK and required notices
+        run: |
+          mkdir -p dist
+          APK=$(find upstream/services/mobile/app/build/outputs/apk/debug -name '*.apk' -type f | head -n 1)
+          test -n "$APK"
+          cp "$APK" dist/NexaDev-Studio-debug.apk
+          cp upstream/LICENSE dist/UPSTREAM-AGPL-3.0.txt
+          cp upstream/NOTICE.md dist/THIRD-PARTY-NOTICES.md
+          cp upstream/services/mobile/terminal-emulator/LICENSE dist/TERMUX-TERMINAL-LICENSE.txt
+          sha256sum dist/NexaDev-Studio-debug.apk | tee dist/SHA256SUMS.txt
+          du -h dist/NexaDev-Studio-debug.apk
+      - name: Upload APK and notices
         uses: actions/upload-artifact@v4
         with:
           name: nexadev-studio-debug
-          path: upstream/app/ide-android/build/outputs/apk/debug/*.apk
+          path: dist/*
           if-no-files-found: error
           retention-days: 30

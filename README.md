@@ -1,26 +1,44 @@
 # NexaDev Studio
 
-NexaDev Studio is a separately branded Android IDE build based on the open-source [CodeAssist](https://github.com/tyron12233/CodeAssist) project.
+An independently branded Android development environment built from the open-source
+[easyIDE](https://github.com/ravibh5522/easyIDE) project.
 
-This repository is dedicated to NexaDev Studio build scripts and branding. The previous NexaDev WebView prototype is not part of this repository.
+## Why this foundation
 
-## Included by the upstream IDE
-- Kotlin and Java editor with completion, diagnostics and navigation.
-- Android XML editing and Compose/XML previews.
-- On-device Android project builds and APK signing.
-- Multi-module project import, Maven dependencies and Git operations.
-- Optional AI coding agent using a provider API key supplied by the user.
+The previous NexaDev prototype was a small WebView shell. It did not contain a real
+Linux environment or a complete native editor. easyIDE is a much stronger starting
+point: on-device Ubuntu via PRoot, a PTY terminal, project/file explorer, tabbed editor,
+syntax highlighting, language servers, Git UI, themes and extension packs.
 
-This is an **Android application IDE**, not a 1:1 Polydev website builder. Website preview, Node.js/npm execution and hosted deployment are separate features and are not claimed to exist in this upstream base.
+## PolyDev parity roadmap
 
-## Build
-Open **Actions → Build NexaDev APK → Run workflow**. The workflow builds a debug APK and publishes it as the `nexadev-studio-debug` artifact.
+This is a staged engineering project, not a claim that every PolyDev feature already exists.
+
+- [x] Dedicated NexaDev build repository and reproducible upstream checkout
+- [x] NexaDev package ID, app label and original launcher icon in the build patch
+- [x] CI unit-test and APK-build workflow
+- [ ] First boot: reliable Linux bootstrap, Node.js/npm environment preset
+- [ ] AI coding agent: project indexing, plan approval, multi-file tools, diff review,
+      command execution, log-driven repair and undo/history
+- [ ] Live web preview: local dev-server process manager, ports, logs and WebView preview
+- [ ] GitHub sign-in/clone/push and credential-safe Git operations
+- [ ] Project templates for React, Vue, Svelte, Next.js, backend APIs and plain web
+- [ ] API tester and environment-variable management
+- [ ] Deployment integrations (Vercel / Cloudflare Pages) with explicit user approval
+- [ ] MCP servers, project skills and delegated review/test agents
+- [ ] Device testing, regression suite, accessibility and performance checks
+
+A feature is not marked complete until it is implemented and tested. No zero-bug claim is made.
+
+## Build and verification
+
+GitHub Actions checks out the pinned upstream branch, applies the NexaDev branding patch,
+runs unit tests, builds the debug APK and publishes the APK together with the required
+license notices and SHA-256 checksum.
 
 ## Upstream and licensing
-- Upstream: https://github.com/tyron12233/CodeAssist
-- Upstream license: GPL-3.0-or-later (see upstream `LICENSE` and `LICENSE-EXCEPTION`).
-- This is an independent modified build. It uses its own app name, icon and application ID.
-- The upstream project name and trademarks remain with their owners. Required license and copyright notices must be retained in redistributed builds.
-- The branding patch and build recipe in this repository are provided under GPL-3.0-or-later.
 
-See https://github.com/tyron12233/CodeAssist/blob/main/TRADEMARKS.md.
+The Android app is based on easyIDE, licensed under **AGPL-3.0**. Its third-party
+components have separate licenses; see `THIRD-PARTY-NOTICES.md` in the build artifact.
+The branding patch and this build recipe are also released under AGPL-3.0.
+The upstream source and its history remain at https://github.com/ravibh5522/easyIDE.

@@ -1,0 +1,5 @@
+NexaDev Studio build recipe and branding patch: GNU Affero General Public License v3.0.
+
+The Android source is fetched from https://github.com/ravibh5522/easyIDE and is separately licensed under AGPL-3.0. See the upstream LICENSE and THIRD-PARTY-NOTICES.md included with each build artifact.
+
+Full license text: https://www.gnu.org/licenses/agpl-3.0.txt
