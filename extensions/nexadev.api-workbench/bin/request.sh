@@ -8,6 +8,8 @@ body=${4:-}
 query=${5:-}
 case "$method" in GET|POST|PUT|PATCH|DELETE|HEAD) ;; *) echo "Unsupported HTTP method" >&2; exit 2 ;; esac
 case "$url" in http://*|https://*) ;; *) echo "URL must start with http:// or https://" >&2; exit 2 ;; esac
+authority=$(printf "%s" "$url" | sed -E 's#^https?://([^/?]*).*#\1#')
+case "$authority" in *@*) echo "Do not embed credentials in URLs; use a request header instead." >&2; exit 2 ;; esac
 if printf '%s' "$url" | LC_ALL=C grep '[[:cntrl:]]' >/dev/null 2>&1; then
   echo "Control characters are not allowed in URL" >&2
   exit 2
