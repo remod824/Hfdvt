@@ -13,7 +13,7 @@
     ]
   },
   "easyide": {
-    "capabilities": ["sandbox.exec", "network(*)"],
+    "capabilities": ["sandbox.exec", "network(*.com,*.org,*.net,*.io,*.dev,*.de,*.co.uk,*.ai,*.app,*.xyz,*.gov,*.edu,*.ru,*.co,*.uk)"],
     "actions": {
       "nexadev.api.send": {
         "type": "sequence",
