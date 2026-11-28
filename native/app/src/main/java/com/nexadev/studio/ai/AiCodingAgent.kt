@@ -38,10 +38,10 @@ class AiCodingAgent(
         val profile = vault.profiles().firstOrNull { it.id == providerId }
             ?: return TurnResult.Failed("AI provider is not configured")
         val key = vault.apiKeyFor(providerId) ?: return TurnResult.Failed("Provider key is unavailable")
+        if (pending.isNotEmpty()) return TurnResult.Failed("Approve or reject the pending file change first")
         val active = conversation?.takeIf { it.providerId == providerId && it.model == model }
             ?: Conversation(providerId, model, key, JSONArray().put(message("system", SYSTEM_PROMPT)))
                 .also { conversation = it }
-        if (pending.isNotEmpty()) return TurnResult.Failed("Approve or reject the pending file change first")
         while (active.messages.length() > MAX_HISTORY_MESSAGES) active.messages.remove(1)
         active.messages.put(message("user", prompt))
         return runLoop(active)
