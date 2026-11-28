@@ -1,0 +1,137 @@
+{
+  "name": "skills",
+  "publisher": "nexadev",
+  "version": "0.1.0",
+  "displayName": "NexaDev Skills Manager",
+  "description": "Create, list, validate and remove project or user-scoped Markdown Skills without executing them.",
+  "license": "AGPL-3.0",
+  "engines": {
+    "easyide": "^0.3.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "nexadev.skills.list",
+        "title": "List Skills",
+        "category": "NexaDev Skills"
+      },
+      {
+        "command": "nexadev.skills.create",
+        "title": "Create Skill",
+        "category": "NexaDev Skills"
+      },
+      {
+        "command": "nexadev.skills.validate",
+        "title": "Validate Skills",
+        "category": "NexaDev Skills"
+      },
+      {
+        "command": "nexadev.skills.remove",
+        "title": "Remove Skill",
+        "category": "NexaDev Skills"
+      }
+    ]
+  },
+  "easyide": {
+    "capabilities": [
+      "sandbox.exec"
+    ],
+    "actions": {
+      "nexadev.skills.list": {
+        "type": "sandboxExec",
+        "command": [
+          "sh",
+          "${extensionPath}/bin/skills.sh",
+          "list"
+        ],
+        "cwd": "${workspaceFolder}",
+        "output": "capture",
+        "timeoutSec": 20
+      },
+      "nexadev.skills.create": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "scope",
+            "prompt": "Skill scope: project or user",
+            "value": "project"
+          },
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Skill name (lowercase letters, digits and hyphens)"
+          },
+          {
+            "type": "showInputBox",
+            "id": "description",
+            "prompt": "Short description of when this Skill should be used"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/skills.sh",
+              "create",
+              "${input:scope}",
+              "${input:name}",
+              "${input:description}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
+          }
+        ]
+      },
+      "nexadev.skills.validate": {
+        "type": "sandboxExec",
+        "command": [
+          "sh",
+          "${extensionPath}/bin/skills.sh",
+          "validate"
+        ],
+        "cwd": "${workspaceFolder}",
+        "output": "capture",
+        "timeoutSec": 20
+      },
+      "nexadev.skills.remove": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "scope",
+            "prompt": "Skill scope: project or user",
+            "value": "project"
+          },
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Exact Skill folder name to remove"
+          },
+          {
+            "type": "showInputBox",
+            "id": "confirm",
+            "prompt": "Type REMOVE SKILL to permanently remove this Skill"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/skills.sh",
+              "remove",
+              "${input:scope}",
+              "${input:name}",
+              "${input:confirm}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
+          }
+        ]
+      }
+    }
+  }
+}
