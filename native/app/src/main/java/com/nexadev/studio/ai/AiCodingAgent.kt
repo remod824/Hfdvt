@@ -78,7 +78,7 @@ class AiCodingAgent(
         val active = conversation ?: return TurnResult.Failed("Conversation is no longer available")
         workspace.discard(proposalId)
         active.messages.put(toolMessage(callId, "The user rejected this proposed file change. Do not retry the same edit unless asked."))
-        return runLoop(active, onText)
+        return runLoop(active, {})
     }
 
     /** Clears local conversation context and pending review state without touching project files. */
