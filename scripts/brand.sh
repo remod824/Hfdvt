@@ -177,7 +177,7 @@ for source in sorted(ai_source.glob("*.kt")):
     if destination.exists():
         raise SystemExit(f"Refusing to overwrite existing native AI source: {destination}")
     destination.write_text(source.read_text())
-if {p.name for p in ai_source.glob("*.kt")} != {"AiProviderVault.kt", "AiProviderClient.kt", "AiWorkspaceTools.kt"}:
+if {p.name for p in ai_source.glob("*.kt")} != {"AiProviderVault.kt", "AiProviderClient.kt", "AiWorkspaceTools.kt", "AiCodingAgent.kt"}:
     raise SystemExit("Native AI provider source set is incomplete or unexpected.")
 ai_test_source = Path("native/app/src/test/java/com/nexadev/studio/ai")
 ai_test_target = APP / "src/test/java/com/nexadev/studio/ai"
