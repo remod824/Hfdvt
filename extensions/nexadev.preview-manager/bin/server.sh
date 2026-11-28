@@ -6,6 +6,17 @@ port=${2:-}
 base="${HOME:-/tmp}/.nexadev/servers"
 mkdir -p "$base"
 valid_port() { case "$1" in ''|*[!0-9]*) return 1;; esac; [ "$1" -ge 1024 ] && [ "$1" -le 65535 ]; }
+process_start() {
+  [ -r "/proc/$1/stat" ] || return 1
+  sed 's/^.*) //' "/proc/$1/stat" | awk '{print $20}'
+}
+is_managed() {
+  pid=$1
+  marker=$2
+  [ -f "$base/$marker.start" ] || return 1
+  current=$(process_start "$pid") || return 1
+  [ "$current" = "$(cat "$base/$marker.start")" ]
+}
 port_open() {
   python3 - "$1" <<'PYPORT'
 import socket, sys
@@ -59,11 +70,11 @@ case "$action" in
     if [ -f "$pidfile" ]; then
       old_pid=$(cat "$pidfile")
       case "$old_pid" in ''|*[!0-9]*) rm -f "$pidfile" "$base/$port.group" ;;
-        *) if kill -0 "$old_pid" 2>/dev/null; then
+        *) if is_managed "$old_pid" "$port"; then
              echo "A process is already registered for port $port (PID $old_pid)." >&2
              exit 3
            fi
-           rm -f "$pidfile" "$base/$port.group"
+           rm -f "$pidfile" "$base/$port.group" "$base/$port.start"
            ;;
       esac
     fi
@@ -75,7 +86,15 @@ case "$action" in
       printf '0\n' > "$base/$port.group"
     fi
     pid=$!
+    started=$(process_start "$pid" 2>/dev/null || true)
+    if [ -z "$started" ]; then
+      kill "$pid" 2>/dev/null || true
+      rm -f "$base/$port.group"
+      echo "Could not verify the preview process identity." >&2
+      exit 5
+    fi
     printf '%s\n' "$pid" > "$pidfile"
+    printf '%s\n' "$started" > "$base/$port.start"
     ready=0
     i=0
     while [ "$i" -lt 10 ]; do
@@ -89,7 +108,7 @@ case "$action" in
       stop_group "$pid" "$group"
       echo "Server did not listen on 127.0.0.1:$port within 10 seconds. Recent log:" >&2
       tail -n 40 "$logfile" 2>/dev/null || true
-      rm -f "$pidfile" "$base/$port.group"
+      rm -f "$pidfile" "$base/$port.group" "$base/$port.start"
       exit 4
     fi
     echo "Started PID $pid and verified port $port. Preview: http://127.0.0.1:$port"
@@ -101,8 +120,8 @@ case "$action" in
       [ -f "$pidfile" ] || continue
       p=$(basename "$pidfile" .pid)
       pid=$(cat "$pidfile")
-      case "$p:$pid" in *[!0-9:]*|:*) printf 'port=%s state=invalid-record\n' "$p"; rm -f "$pidfile" "$base/$p.group"; continue ;; esac
-      if kill -0 "$pid" 2>/dev/null && port_open "$p"; then
+      case "$p:$pid" in *[!0-9:]*|:*) printf 'port=%s state=invalid-record\n' "$p"; rm -f "$pidfile" "$base/$p.group" "$base/$p.start"; continue ;; esac
+      if is_managed "$pid" "$p" && port_open "$p"; then
         printf 'port=%s pid=%s state=running url=http://127.0.0.1:%s\n' "$p" "$pid" "$p"
       else
         printf 'port=%s pid=%s state=stopped\n' "$p" "$pid"
@@ -120,8 +139,8 @@ case "$action" in
     case "$pid" in ''|*[!0-9]*) echo "Invalid PID record; refusing to signal a process." >&2; exit 5 ;; esac
     group=$(cat "$base/$port.group" 2>/dev/null || echo 0)
     case "$group" in 0|1) ;; *) echo "Invalid process-group record; refusing to signal a process." >&2; exit 5 ;; esac
-    if kill -0 "$pid" 2>/dev/null; then stop_group "$pid" "$group"; fi
-    rm -f "$pidfile" "$base/$port.group"
+    if is_managed "$pid" "$port"; then stop_group "$pid" "$group"; else echo "Stored PID no longer identifies the managed preview process; refusing to signal it." >&2; fi
+    rm -f "$pidfile" "$base/$port.group" "$base/$port.start"
     echo "Stopped managed process $pid for port $port."
     ;;
   logs)
