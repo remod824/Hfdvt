@@ -211,6 +211,7 @@ for import_line in (
     "import java.io.File",
     "import androidx.compose.material3.FloatingActionButton",
     "import androidx.compose.material3.Text",
+    "import androidx.compose.ui.unit.dp",
 ):
     if import_line not in screen_text:
         screen_text = screen_text.replace("import androidx.compose.foundation.background", import_line + "\nimport androidx.compose.foundation.background", 1)
