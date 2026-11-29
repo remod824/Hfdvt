@@ -1,5 +1,7 @@
 package com.nexadev.studio.ai
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,19 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -29,8 +21,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import dev.easyide.app.ui.kit.Kit
+import dev.easyide.app.ui.kit.KitAction
+import dev.easyide.app.ui.kit.KitButton
+import dev.easyide.app.ui.kit.KitButtonStyle
+import dev.easyide.app.ui.kit.KitDialog
+import dev.easyide.app.ui.kit.KitField
+import dev.easyide.app.ui.kit.KitGroup
+import dev.easyide.app.ui.kit.KitProgress
+import dev.easyide.app.ui.kit.KitTag
 import dev.easyide.sandbox.LinuxEnvironment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -93,171 +98,235 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
         }
     }
 
-    Dialog(onDismissRequest = {
-        client.cancelCurrentRequest()
-        onDismiss()
-    }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(modifier = Modifier.fillMaxWidth(0.96f), shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    Text("NexaDev AI", style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = {
-                        client.cancelCurrentRequest()
-                        onDismiss()
-                    }) { Text("Закрыть") }
-                }
-                Text("Провайдеры и модели", style = MaterialTheme.typography.titleMedium)
-                if (profiles.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    val panelShape = RoundedCornerShape(Kit.radius.l)
+    Dialog(
+        onDismissRequest = {
+            client.cancelCurrentRequest()
+            onDismiss()
+        },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(0.96f)
+                .clip(panelShape)
+                .background(Kit.colors.background)
+                .border(Kit.hairline, Kit.colors.panelBorder, panelShape)
+                .padding(Kit.space.m)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Kit.space.s),
+        ) {
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                BasicText("NexaDev AI", style = Kit.text.heading.copy(color = Kit.colors.plainText))
+                KitButton("Закрыть", onClick = {
+                    client.cancelCurrentRequest()
+                    onDismiss()
+                }, style = KitButtonStyle.Ghost)
+            }
+            BasicText("Провайдеры и модели", style = Kit.text.title.copy(color = Kit.colors.plainText))
+            if (profiles.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Kit.space.xs)) {
                     profiles.forEach { profile ->
-                        OutlinedButton(onClick = {
-                            providerId = profile.id
-                            newProviderId = profile.id
-                            providerName = profile.name
-                            baseUrl = profile.baseUrl
-                            discoveredModels = emptyList()
-                            model = ""
-                        }) { Text(profile.name.take(16)) }
+                        KitTag(
+                            text = profile.name.take(16),
+                            selected = profile.id == providerId,
+                            onClick = {
+                                providerId = profile.id
+                                newProviderId = profile.id
+                                providerName = profile.name
+                                baseUrl = profile.baseUrl
+                                discoveredModels = emptyList()
+                                model = ""
+                            },
+                        )
                     }
                 }
-                OutlinedTextField(newProviderId, { newProviderId = it }, label = { Text("ID провайдера") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(providerName, { providerName = it }, label = { Text("Название") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("Base URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(apiKey, { apiKey = it }, label = { Text("API-ключ") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                if (providerId.isNotBlank() && profiles.any { it.id == providerId }) {
-                    OutlinedButton(onClick = { pendingDeleteProvider = providerId }) {
-                        Text("Удалить выбранного провайдера")
-                    }
+            }
+            KitGroup {
+                Column(verticalArrangement = Arrangement.spacedBy(Kit.space.s), modifier = Modifier.padding(Kit.space.s)) {
+                    KitField(newProviderId, { newProviderId = it }, label = "ID провайдера")
+                    KitField(providerName, { providerName = it }, label = "Название")
+                    KitField(baseUrl, { baseUrl = it }, label = "Base URL")
+                    KitField(apiKey, { apiKey = it }, label = "API-ключ", visualTransformation = PasswordVisualTransformation())
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Button(onClick = {
-                        val id = newProviderId.trim().lowercase()
-                        val saved = runCatching { vault.save(id, providerName, baseUrl, apiKey) }.getOrDefault(false)
-                        if (saved) {
-                            profiles.clear(); profiles.addAll(vault.profiles())
-                            providerId = id; apiKey = ""
-                            status = "Ключ сохранён в Android Keystore"
-                        } else status = "Не удалось сохранить: проверьте ID, URL и ключ"
-                    }) { Text("Сохранить") }
-                    OutlinedButton(enabled = providerId.isNotBlank(), onClick = {
-                        val selected = profiles.firstOrNull { it.id == providerId } ?: return@OutlinedButton
-                        busy = true
-                        scope.launch {
-                            val result = withContext(Dispatchers.IO) {
-                                val key = runCatching { vault.apiKeyFor(providerId) }.getOrNull().orEmpty()
-                                if (key.isBlank()) Result.failure(IllegalStateException("Ключ провайдера недоступен"))
-                                else client.discoverModels(selected.baseUrl, key)
-                            }
-                            discoveredModels = result.getOrElse { emptyList() }
-                            if (discoveredModels.isNotEmpty() && model.isBlank()) model = discoveredModels.first()
-                            status = if (discoveredModels.isEmpty()) result.exceptionOrNull()?.message ?: "Модели не найдены" else "Найдено моделей: ${discoveredModels.size}"
-                            busy = false
+            }
+            if (providerId.isNotBlank() && profiles.any { it.id == providerId }) {
+                KitButton("Удалить выбранного провайдера", onClick = { pendingDeleteProvider = providerId },
+                    style = KitButtonStyle.Danger)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Kit.space.s)) {
+                KitButton("Сохранить", onClick = {
+                    val id = newProviderId.trim().lowercase()
+                    val saved = runCatching { vault.save(id, providerName, baseUrl, apiKey) }.getOrDefault(false)
+                    if (saved) {
+                        profiles.clear()
+                        profiles.addAll(vault.profiles())
+                        providerId = id
+                        apiKey = ""
+                        status = "Ключ сохранён в Android Keystore"
+                    } else status = "Не удалось сохранить: проверьте ID, URL и ключ"
+                })
+                KitButton("Загрузить модели", enabled = providerId.isNotBlank() && !busy, style = KitButtonStyle.Secondary, onClick = {
+                    val selected = profiles.firstOrNull { it.id == providerId } ?: return@KitButton
+                    busy = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            val key = runCatching { vault.apiKeyFor(providerId) }.getOrNull().orEmpty()
+                            if (key.isBlank()) Result.failure(IllegalStateException("Ключ провайдера недоступен"))
+                            else client.discoverModels(selected.baseUrl, key)
                         }
-                    }) { Text("Загрузить модели") }
+                        discoveredModels = result.getOrElse { emptyList() }
+                        if (discoveredModels.isNotEmpty() && model.isBlank()) model = discoveredModels.first()
+                        status = if (discoveredModels.isEmpty()) result.exceptionOrNull()?.message ?: "Модели не найдены"
+                            else "Найдено моделей: ${discoveredModels.size}"
+                        busy = false
+                    }
+                })
+            }
+            if (discoveredModels.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Kit.space.xs)) {
+                    discoveredModels.take(4).forEach { item ->
+                        KitTag(item.take(18), selected = model == item, onClick = { model = item })
+                    }
                 }
-                if (discoveredModels.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    discoveredModels.take(4).forEach { item -> OutlinedButton(onClick = { model = item }) { Text(item.take(18)) } }
+            }
+            KitField(model, { model = it }, label = "Модель")
+            BasicText("Чат", style = Kit.text.title.copy(color = Kit.colors.plainText))
+            KitGroup {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp, max = 210.dp)
+                        .verticalScroll(rememberScrollState()).padding(Kit.space.s),
+                    verticalArrangement = Arrangement.spacedBy(Kit.space.xs),
+                ) {
+                    messages.forEach { (who, message) ->
+                        BasicText("$who: $message", style = Kit.text.body.copy(color = Kit.colors.plainText))
+                    }
+                    if (streamingText.isNotEmpty()) {
+                        BasicText("AI: $streamingText", style = Kit.text.body.copy(color = Kit.colors.accent))
+                    }
+                    if (busy) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Kit.space.s)) {
+                            KitProgress(null)
+                            BasicText("Выполняется запрос…", style = Kit.text.caption.copy(color = Kit.colors.textMuted))
+                        }
+                    }
                 }
-                OutlinedTextField(model, { model = it }, label = { Text("Модель") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Text("Чат", style = MaterialTheme.typography.titleMedium)
-                Column(modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp, max = 210.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    messages.forEach { (who, text) -> Text("$who: $text", style = MaterialTheme.typography.bodyMedium) }
-                    if (streamingText.isNotEmpty()) Text("AI: $streamingText", color = MaterialTheme.colorScheme.primary)
-                    if (busy) Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { CircularProgressIndicator(); Text("Выполняется запрос…") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(enabled = !busy && proposals.isEmpty() && providerId.isNotBlank() && model.isNotBlank(),
-                        onClick = {
-                            val restored = agent.restoreConversation(providerId, model)
-                            if (restored != null) {
-                                messages.clear()
-                                messages.addAll(restored)
-                                status = "История диалога восстановлена"
-                            } else status = "Сохранённая история для этой модели не найдена"
-                        }) { Text("Восстановить историю") }
-                    OutlinedButton(enabled = !busy && proposals.isEmpty() && messages.isNotEmpty(), onClick = {
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Kit.space.s), modifier = Modifier.fillMaxWidth()) {
+                KitButton("Восстановить историю", style = KitButtonStyle.Secondary,
+                    enabled = !busy && proposals.isEmpty() && providerId.isNotBlank() && model.isNotBlank(),
+                    onClick = {
+                        val restored = agent.restoreConversation(providerId, model)
+                        if (restored != null) {
+                            messages.clear()
+                            messages.addAll(restored)
+                            status = "История диалога восстановлена"
+                        } else status = "Сохранённая история для этой модели не найдена"
+                    })
+                KitButton("Очистить историю", style = KitButtonStyle.Secondary,
+                    enabled = !busy && proposals.isEmpty() && messages.isNotEmpty(), onClick = {
                         runCatching { agent.clearConversation() }
                             .onSuccess { messages.clear(); streamingText = ""; status = "История диалога очищена" }
                             .onFailure { status = it.message ?: "Не удалось очистить историю" }
-                    }) { Text("Очистить историю") }
-                }
-                OutlinedTextField(prompt, { prompt = it }, label = { Text("Задача для AI") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                Button(enabled = !busy && proposals.isEmpty() && providerId.isNotBlank() && model.isNotBlank() && prompt.isNotBlank(), onClick = {
-                    val text = prompt.trim(); prompt = ""; messages += "Вы" to text; streamingText = ""; busy = true; aiRequestRunning = true
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) {
-                            agent.runTurnStreaming(providerId, model, text) { chunk -> scope.launch { streamingText += chunk } }
+                    })
+            }
+            KitField(prompt, { prompt = it }, label = "Задача для AI", singleLine = false,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp))
+            KitButton("Отправить", enabled = !busy && proposals.isEmpty() && providerId.isNotBlank() &&
+                model.isNotBlank() && prompt.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
+                val text = prompt.trim()
+                prompt = ""
+                messages += "Вы" to text
+                streamingText = ""
+                busy = true
+                aiRequestRunning = true
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        agent.runTurnStreaming(providerId, model, text) { chunk ->
+                            scope.launch { streamingText += chunk }
                         }
-                        handle(result); busy = false; aiRequestRunning = false
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("Отправить") }
-                if (aiRequestRunning) {
-                    OutlinedButton(onClick = {
-                        client.cancelCurrentRequest()
-                        status = "Отправка запроса остановлена"
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Отменить запрос") }
+                    handle(result)
+                    busy = false
+                    aiRequestRunning = false
                 }
+            })
+            if (aiRequestRunning) {
+                KitButton("Отменить запрос", style = KitButtonStyle.Secondary, modifier = Modifier.fillMaxWidth(), onClick = {
+                    client.cancelCurrentRequest()
+                    status = "Отправка запроса остановлена"
+                })
+            }
 
-                if (proposals.isNotEmpty()) {
-                    Text("Проверка изменений (${proposals.size} файлов)", style = MaterialTheme.typography.titleMedium)
-                    Text("Каждый файл применяется отдельно. AI продолжит работу после решения по всем файлам.", style = MaterialTheme.typography.bodySmall)
-                    Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
+            if (proposals.isNotEmpty()) {
+                BasicText("Проверка изменений (${proposals.size} файлов)", style = Kit.text.title.copy(color = Kit.colors.plainText))
+                BasicText("Каждый файл применяется отдельно. AI продолжит работу после решения по всем файлам.",
+                    style = Kit.text.caption.copy(color = Kit.colors.textMuted))
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Kit.space.s),
+                ) {
                     proposals.forEach { change ->
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text(change.path, style = MaterialTheme.typography.titleSmall)
-                            Text(if (change.created) "Новый файл" else "Изменение существующего файла", style = MaterialTheme.typography.labelSmall)
-                            Text(change.diff, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(enabled = !busy, onClick = {
-                                    busy = true
-                                    scope.launch {
-                                        val result = withContext(Dispatchers.IO) { runCatching { agent.reviewProposal(change.id, true) } }
-                                        result.onSuccess { remaining ->
-                                            proposals = remaining
-                                            undoAvailable = agent.hasUndo()
-                                            if (remaining.isEmpty()) {
-                                                aiRequestRunning = true
-                                                val next = withContext(Dispatchers.IO) {
-                                                    agent.continueAfterReview { chunk -> scope.launch { streamingText += chunk } }
-                                                }
-                                                handle(next)
-                                                aiRequestRunning = false
-                                            } else status = "Файл применён. Осталось проверить: ${remaining.size}"
-                                        }.onFailure { status = it.message ?: "Не удалось применить изменение" }
-                                        busy = false
-                                    }
-                                }) { Text("Применить") }
-                                OutlinedButton(enabled = !busy, onClick = {
-                                    busy = true
-                                    scope.launch {
-                                        val result = withContext(Dispatchers.IO) { runCatching { agent.reviewProposal(change.id, false) } }
-                                        result.onSuccess { remaining ->
-                                            proposals = remaining
-                                            if (remaining.isEmpty()) {
-                                                aiRequestRunning = true
-                                                val next = withContext(Dispatchers.IO) {
-                                                    agent.continueAfterReview { chunk -> scope.launch { streamingText += chunk } }
-                                                }
-                                                handle(next)
-                                                aiRequestRunning = false
-                                            } else status = "Изменение отклонено. Осталось проверить: ${remaining.size}"
-                                        }.onFailure { status = it.message ?: "Не удалось отклонить изменение" }
-                                        busy = false
-                                    }
-                                }) { Text("Отклонить") }
+                        KitGroup {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(Kit.space.s),
+                                verticalArrangement = Arrangement.spacedBy(Kit.space.xs),
+                            ) {
+                                BasicText(change.path, style = Kit.text.title.copy(color = Kit.colors.plainText))
+                                BasicText(if (change.created) "Новый файл" else "Изменение существующего файла",
+                                    style = Kit.text.label.copy(color = Kit.colors.textMuted))
+                                BasicText(change.diff, style = Kit.text.monoSmall.copy(color = Kit.colors.plainText))
+                                Row(horizontalArrangement = Arrangement.spacedBy(Kit.space.s)) {
+                                    KitButton("Применить", enabled = !busy, onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            val result = withContext(Dispatchers.IO) {
+                                                runCatching { agent.reviewProposal(change.id, true) }
+                                            }
+                                            result.onSuccess { remaining ->
+                                                proposals = remaining
+                                                undoAvailable = agent.hasUndo()
+                                                if (remaining.isEmpty()) {
+                                                    aiRequestRunning = true
+                                                    val next = withContext(Dispatchers.IO) {
+                                                        agent.continueAfterReview { chunk -> scope.launch { streamingText += chunk } }
+                                                    }
+                                                    handle(next)
+                                                    aiRequestRunning = false
+                                                } else status = "Файл применён. Осталось проверить: ${remaining.size}"
+                                            }.onFailure { status = it.message ?: "Не удалось применить изменение" }
+                                            busy = false
+                                        }
+                                    })
+                                    KitButton("Отклонить", enabled = !busy, style = KitButtonStyle.Secondary, onClick = {
+                                        busy = true
+                                        scope.launch {
+                                            val result = withContext(Dispatchers.IO) {
+                                                runCatching { agent.reviewProposal(change.id, false) }
+                                            }
+                                            result.onSuccess { remaining ->
+                                                proposals = remaining
+                                                if (remaining.isEmpty()) {
+                                                    aiRequestRunning = true
+                                                    val next = withContext(Dispatchers.IO) {
+                                                        agent.continueAfterReview { chunk -> scope.launch { streamingText += chunk } }
+                                                    }
+                                                    handle(next)
+                                                    aiRequestRunning = false
+                                                } else status = "Изменение отклонено. Осталось проверить: ${remaining.size}"
+                                            }.onFailure { status = it.message ?: "Не удалось отклонить изменение" }
+                                            busy = false
+                                        }
+                                    })
+                                }
                             }
                         }
                     }
-                    }
                 }
+            }
 
-                if (undoAvailable) {
-                    OutlinedButton(enabled = !busy && proposals.isEmpty(), onClick = {
+            if (undoAvailable) {
+                KitButton("Отменить последнее изменение", style = KitButtonStyle.Secondary,
+                    enabled = !busy && proposals.isEmpty(), onClick = {
                         busy = true
                         scope.launch {
                             runCatching { withContext(Dispatchers.IO) { agent.undoLastApplied() } }
@@ -268,69 +337,82 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                                 .onFailure { status = it.message ?: "Не удалось отменить изменение" }
                             busy = false
                         }
-                    }) { Text("Отменить последнее изменение") }
-                }
+                    })
+            }
 
-                val tasks = runner.availableTasks()
-                if (tasks.isNotEmpty()) {
-                    Text("Тесты проекта", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        tasks.forEach { task -> OutlinedButton(enabled = !busy && proposals.isEmpty(), onClick = { pendingTest = task }) { Text(task.label) } }
+            val tasks = runner.availableTasks()
+            if (tasks.isNotEmpty()) {
+                BasicText("Тесты проекта", style = Kit.text.title.copy(color = Kit.colors.plainText))
+                Row(horizontalArrangement = Arrangement.spacedBy(Kit.space.xs)) {
+                    tasks.forEach { task ->
+                        KitTag(task.label, onClick = { if (!busy && proposals.isEmpty()) pendingTest = task })
                     }
                 }
-                if (testExit != null) {
-                    Text("Код завершения: $testExit")
-                    Text(testOutput, modifier = Modifier.fillMaxWidth().heightIn(max = 100.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
-                }
-                if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+            }
+            if (testExit != null) {
+                BasicText("Код завершения: $testExit", style = Kit.text.caption.copy(color = Kit.colors.textMuted))
+                BasicText(testOutput, modifier = Modifier.fillMaxWidth().heightIn(max = 100.dp)
+                    .verticalScroll(rememberScrollState()), style = Kit.text.monoSmall.copy(color = Kit.colors.plainText))
+            }
+            if (status.isNotBlank()) {
+                BasicText(status, style = Kit.text.caption.copy(color = Kit.colors.textMuted))
             }
         }
     }
 
     pendingDeleteProvider?.let { id ->
-        AlertDialog(
-            onDismissRequest = { pendingDeleteProvider = null },
-            title = { Text("Удалить провайдера?") },
-            text = { Text("Профиль и сохранённый API-ключ будут удалены из защищённого хранилища.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    runCatching { vault.delete(id) }
-                        .onSuccess {
-                            profiles.removeAll { it.id == id }
-                            agent.clearConversation()
-                            proposals = emptyList()
-                            if (providerId == id) {
-                                providerId = profiles.firstOrNull()?.id.orEmpty()
-                                model = ""
-                                discoveredModels = emptyList()
-                            }
-                            status = "Провайдер удалён"
+        KitDialog(
+            title = "Удалить провайдера?",
+            onDismiss = { pendingDeleteProvider = null },
+            confirm = KitAction("Удалить") {
+                runCatching { vault.delete(id) }
+                    .onSuccess {
+                        profiles.removeAll { it.id == id }
+                        agent.clearConversation()
+                        proposals = emptyList()
+                        if (providerId == id) {
+                            providerId = profiles.firstOrNull()?.id.orEmpty()
+                            model = ""
+                            discoveredModels = emptyList()
                         }
-                        .onFailure { status = it.message ?: "Не удалось удалить провайдера" }
-                    pendingDeleteProvider = null
-                }) { Text("Удалить") }
+                        status = "Провайдер удалён"
+                    }
+                    .onFailure { status = it.message ?: "Не удалось удалить провайдера" }
+                pendingDeleteProvider = null
             },
-            dismissButton = { TextButton(onClick = { pendingDeleteProvider = null }) { Text("Отмена") } },
+            dismiss = KitAction("Отмена") { pendingDeleteProvider = null },
+            content = {
+                BasicText("Профиль и сохранённый API-ключ будут удалены из защищённого хранилища.",
+                    style = Kit.text.body.copy(color = Kit.colors.plainText))
+            },
         )
     }
 
     pendingTest?.let { task ->
-        AlertDialog(
-            onDismissRequest = { pendingTest = null },
-            title = { Text("Подтвердить запуск тестов?") },
-            text = { Text("Запустить фиксированную команду ${task.command} в текущем проекте? Тайм-аут — 2 минуты.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingTest = null; busy = true; testOutput = ""; testExit = null
-                    scope.launch {
-                        runCatching { runner.run(task) }
-                            .onSuccess { testOutput = it.output; testExit = it.exitCode; status = if (it.timedOut) "Остановлено по тайм-ауту" else "Тесты завершены" }
-                            .onFailure { status = it.message ?: "Не удалось запустить тесты" }
-                        busy = false
-                    }
-                }) { Text("Запустить") }
+        KitDialog(
+            title = "Подтвердить запуск тестов?",
+            onDismiss = { pendingTest = null },
+            confirm = KitAction("Запустить") {
+                pendingTest = null
+                busy = true
+                testOutput = ""
+                testExit = null
+                scope.launch {
+                    runCatching { runner.run(task) }
+                        .onSuccess {
+                            testOutput = it.output
+                            testExit = it.exitCode
+                            status = if (it.timedOut) "Остановлено по тайм-ауту" else "Тесты завершены"
+                        }
+                        .onFailure { status = it.message ?: "Не удалось запустить тесты" }
+                    busy = false
+                }
             },
-            dismissButton = { TextButton(onClick = { pendingTest = null }) { Text("Отмена") } },
+            dismiss = KitAction("Отмена") { pendingTest = null },
+            content = {
+                BasicText("Запустить фиксированную команду ${task.command} в текущем проекте? Тайм-аут — 2 минуты.",
+                    style = Kit.text.body.copy(color = Kit.colors.plainText))
+            },
         )
     }
 }

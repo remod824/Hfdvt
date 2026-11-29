@@ -10,6 +10,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,14 +19,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -33,12 +30,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.easyide.app.ui.kit.Kit
+import dev.easyide.app.ui.kit.KitButton
+import dev.easyide.app.ui.kit.KitButtonStyle
+import dev.easyide.app.ui.kit.KitField
 
 internal fun previewUrlForPort(portText: String): String? {
     val port = portText.trim().toIntOrNull() ?: return null
@@ -107,82 +109,79 @@ fun PreviewPanel(onDismiss: () -> Unit) {
         }
     }
 
+    val shape = RoundedCornerShape(Kit.radius.l)
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize().padding(8.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 6.dp,
+        Column(
+            modifier = Modifier.fillMaxSize().padding(8.dp)
+                .clip(shape)
+                .background(Kit.colors.background)
+                .border(Kit.hairline, Kit.colors.panelBorder, shape)
+                .padding(Kit.space.m),
+            verticalArrangement = Arrangement.spacedBy(Kit.space.s),
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    Text("Локальный предпросмотр", style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = onDismiss) { Text("Закрыть") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = port,
-                        onValueChange = { port = it.filter(Char::isDigit).take(5) },
-                        label = { Text("Порт dev-сервера") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Button(onClick = {
-                        val target = previewUrlForPort(port)
-                        if (target == null) {
-                            pageError = "Укажи порт от 1024 до 65535"
-                        } else {
-                            pageError = ""
-                            currentUrl = target
-                            reloadVersion++
-                        }
-                    }) { Text("Обновить") }
-                }
-                Text(
-                    "Открывается только localhost. Сначала запусти dev-сервер через NexaDev Preview.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = {
-                        desktopViewport = false
-                        reloadVersion++
-                    }, enabled = desktopViewport) { Text("Мобильный вид") }
-                    OutlinedButton(onClick = {
-                        desktopViewport = true
-                        reloadVersion++
-                    }, enabled = !desktopViewport) { Text("Компьютерный вид") }
-                    Spacer(modifier = Modifier.weight(1f))
-                    TextButton(onClick = { consoleMessages = emptyList() }, enabled = consoleMessages.isNotEmpty()) {
-                        Text("Очистить консоль")
-                    }
-                }
-                if (pageError.isNotBlank()) {
-                    Text(pageError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                consoleMessages.takeLast(4).forEach { message ->
-                    Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                }
-                AndroidView(
-                    factory = { webView },
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    update = { view ->
-                        view.settings.useWideViewPort = desktopViewport
-                        view.settings.loadWithOverviewMode = desktopViewport
-                        view.settings.textZoom = if (desktopViewport) 85 else 100
-                        val key = "$currentUrl#$reloadVersion"
-                        if (view.tag != key) {
-                            view.tag = key
-                            view.loadUrl(currentUrl)
-                        }
-                    },
-                )
+            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                BasicText("Локальный предпросмотр", style = Kit.text.heading.copy(color = Kit.colors.plainText))
+                KitButton("Закрыть", onDismiss, style = KitButtonStyle.Ghost)
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(Kit.space.s), modifier = Modifier.fillMaxWidth()) {
+                KitField(
+                    value = port,
+                    onValueChange = { port = it.filter(Char::isDigit).take(5) },
+                    label = "Порт dev-сервера",
+                    keyboard = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
+                KitButton("Обновить", onClick = {
+                    val target = previewUrlForPort(port)
+                    if (target == null) {
+                        pageError = "Укажи порт от 1024 до 65535"
+                    } else {
+                        pageError = ""
+                        currentUrl = target
+                        reloadVersion++
+                    }
+                })
+            }
+            BasicText(
+                "Открывается только localhost. Сначала запусти dev-сервер через NexaDev Preview.",
+                style = Kit.text.caption.copy(color = Kit.colors.textMuted),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(Kit.space.xs), modifier = Modifier.fillMaxWidth()) {
+                KitButton("Мобильный вид", onClick = {
+                    desktopViewport = false
+                    reloadVersion++
+                }, style = KitButtonStyle.Secondary, enabled = desktopViewport)
+                KitButton("Компьютерный вид", onClick = {
+                    desktopViewport = true
+                    reloadVersion++
+                }, style = KitButtonStyle.Secondary, enabled = !desktopViewport)
+                Spacer(modifier = Modifier.weight(1f))
+                KitButton("Очистить консоль", onClick = { consoleMessages = emptyList() },
+                    style = KitButtonStyle.Ghost, enabled = consoleMessages.isNotEmpty())
+            }
+            if (pageError.isNotBlank()) {
+                BasicText(pageError, style = Kit.text.caption.copy(color = Kit.colors.error))
+            }
+            consoleMessages.takeLast(4).forEach { message ->
+                BasicText(message, style = Kit.text.caption.copy(color = Kit.colors.error), maxLines = 2)
+            }
+            AndroidView(
+                factory = { webView },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                update = { view ->
+                    view.settings.useWideViewPort = desktopViewport
+                    view.settings.loadWithOverviewMode = desktopViewport
+                    view.settings.textZoom = if (desktopViewport) 85 else 100
+                    val key = "$currentUrl#$reloadVersion"
+                    if (view.tag != key) {
+                        view.tag = key
+                        view.loadUrl(currentUrl)
+                    }
+                },
+            )
         }
     }
 }

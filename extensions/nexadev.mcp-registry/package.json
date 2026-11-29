@@ -14,42 +14,42 @@
   "contributes": {
     "commands": [
       {
-        "command": "nexadev.mcp.list",
+        "command": "nexadev.mcp-registry.list",
         "title": "List MCP Servers",
         "category": "NexaDev MCP"
       },
       {
-        "command": "nexadev.mcp.add",
+        "command": "nexadev.mcp-registry.add",
         "title": "Add MCP Server",
         "category": "NexaDev MCP"
       },
       {
-        "command": "nexadev.mcp.validate",
+        "command": "nexadev.mcp-registry.validate",
         "title": "Validate MCP Config",
         "category": "NexaDev MCP"
       },
       {
-        "command": "nexadev.mcp.remove",
+        "command": "nexadev.mcp-registry.remove",
         "title": "Remove MCP Server",
         "category": "NexaDev MCP"
       },
       {
-        "command": "nexadev.mcp.tools",
+        "command": "nexadev.mcp-registry.tools",
         "title": "Discover MCP Tools",
         "category": "NexaDev MCP"
       },
       {
-        "command": "nexadev.mcp.call",
+        "command": "nexadev.mcp-registry.call",
         "title": "Call an MCP Tool (Approval Required)",
         "category": "NexaDev MCP"
       },
       {
-        "command": "nexadev.mcp.allowTool",
+        "command": "nexadev.mcp-registry.allowTool",
         "title": "Grant MCP Tool Access",
         "category": "NexaDev MCP"
       },
       {
-        "command": "nexadev.mcp.denyTool",
+        "command": "nexadev.mcp-registry.denyTool",
         "title": "Revoke MCP Tool Access",
         "category": "NexaDev MCP"
       }
@@ -60,7 +60,7 @@
       "sandbox.exec"
     ],
     "actions": {
-      "nexadev.mcp.list": {
+      "nexadev.mcp-registry.list": {
         "type": "sandboxExec",
         "command": [
           "sh",
@@ -71,7 +71,7 @@
         "output": "capture",
         "timeoutSec": 20
       },
-      "nexadev.mcp.add": {
+      "nexadev.mcp-registry.add": {
         "type": "sequence",
         "steps": [
           {
@@ -106,7 +106,7 @@
           }
         ]
       },
-      "nexadev.mcp.validate": {
+      "nexadev.mcp-registry.validate": {
         "type": "sandboxExec",
         "command": [
           "sh",
@@ -117,7 +117,7 @@
         "output": "capture",
         "timeoutSec": 20
       },
-      "nexadev.mcp.remove": {
+      "nexadev.mcp-registry.remove": {
         "type": "sequence",
         "steps": [
           {
@@ -145,7 +145,7 @@
           }
         ]
       },
-      "nexadev.mcp.tools": {
+      "nexadev.mcp-registry.tools": {
         "type": "sequence",
         "steps": [
           {
@@ -167,7 +167,7 @@
           }
         ]
       },
-      "nexadev.mcp.call": {
+      "nexadev.mcp-registry.call": {
         "type": "sequence",
         "steps": [
           {
@@ -208,7 +208,7 @@
           }
         ]
       },
-      "nexadev.mcp.allowTool": {
+      "nexadev.mcp-registry.allowTool": {
         "type": "sequence",
         "steps": [
           {
@@ -236,7 +236,7 @@
           }
         ]
       },
-      "nexadev.mcp.denyTool": {
+      "nexadev.mcp-registry.denyTool": {
         "type": "sequence",
         "steps": [
           {

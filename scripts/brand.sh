@@ -87,7 +87,7 @@ for file in target.rglob("*"):
             text = file.read_text()
         except UnicodeDecodeError:
             continue
-        text = text.replace("easyide.sample-agents", "easyide.nexadev-agent")
+        text = text.replace("easyide.sample-agents", "nexadev.nexadev-agent")
         text = text.replace("Agents (sample)", "NexaDev AI")
         text = text.replace("sample-agents", "nexadev-agent")
         text = text.replace('"publisher": "easyide"', '"publisher": "nexadev"')
@@ -147,6 +147,17 @@ new_names = 'assertEquals(listOf("Agents (sample)", "Chat (sample)", "Docker (sa
 if old_ids not in test_text or old_names not in test_text:
     raise SystemExit("Upstream sample-pack test changed; refusing to silently skip acceptance coverage.")
 test_text = test_text.replace(old_ids, new_ids).replace(old_names, new_names)
+# The file auto-save settings are part of EditorSettingsSchema.all and therefore
+# must be represented in the exact schema-coverage assertion.
+editor_test = APP / "src/test/java/dev/easyide/app/data/settings/EditorSettingsSchemaTest.kt"
+if not editor_test.is_file():
+    raise SystemExit(f"Missing editor settings schema test: {editor_test}")
+editor_text = editor_test.read_text()
+old_editor_keys = '                "editor.scrollbar.vertical", "editor.wordWrap",'
+new_editor_keys = '                "editor.scrollbar.vertical", "editor.wordWrap", "files.autoSave", "files.autoSaveDelay",'
+if old_editor_keys not in editor_text:
+    raise SystemExit("Editor settings schema test changed; refusing to skip its coverage assertion.")
+editor_test.write_text(editor_text.replace(old_editor_keys, new_editor_keys, 1))
 needle_test = "    @Test fun `each pack validates clean with the capabilities it needs and no more`() {"
 extra_test = """    @Test fun `NexaDev sample packs validate as ordinary opt-in extensions`() {
         assertEquals("nexadev.api-workbench", load("nexadev.api-workbench").id.value)

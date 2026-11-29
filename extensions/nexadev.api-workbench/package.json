@@ -14,47 +14,47 @@
   "contributes": {
     "commands": [
       {
-        "command": "nexadev.api.send",
+        "command": "nexadev.api-workbench.send",
         "title": "Send HTTP request",
         "category": "NexaDev API"
       },
       {
-        "command": "nexadev.api.history",
+        "command": "nexadev.api-workbench.history",
         "title": "Show request history",
         "category": "NexaDev API"
       },
       {
-        "command": "nexadev.api.clearHistory",
+        "command": "nexadev.api-workbench.clearHistory",
         "title": "Clear request history",
         "category": "NexaDev API"
       },
       {
-        "command": "nexadev.api.saveRequest",
+        "command": "nexadev.api-workbench.saveRequest",
         "title": "Save API request",
         "category": "NexaDev API"
       },
       {
-        "command": "nexadev.api.listRequests",
+        "command": "nexadev.api-workbench.listRequests",
         "title": "List saved API requests",
         "category": "NexaDev API"
       },
       {
-        "command": "nexadev.api.runRequest",
+        "command": "nexadev.api-workbench.runRequest",
         "title": "Run saved API request",
         "category": "NexaDev API"
       },
       {
-        "command": "nexadev.api.deleteRequest",
+        "command": "nexadev.api-workbench.deleteRequest",
         "title": "Delete saved API request",
         "category": "NexaDev API"
       },
       {
-        "command": "nexadev.api.exportRequests",
+        "command": "nexadev.api-workbench.exportRequests",
         "title": "Export API collection",
         "category": "NexaDev API"
       },
       {
-        "command": "nexadev.api.importRequests",
+        "command": "nexadev.api-workbench.importRequests",
         "title": "Import API collection",
         "category": "NexaDev API"
       }
@@ -65,7 +65,7 @@
       "sandbox.exec"
     ],
     "actions": {
-      "nexadev.api.send": {
+      "nexadev.api-workbench.send": {
         "type": "sequence",
         "steps": [
           {
@@ -114,7 +114,7 @@
           }
         ]
       },
-      "nexadev.api.history": {
+      "nexadev.api-workbench.history": {
         "type": "sandboxExec",
         "command": [
           "sh",
@@ -125,7 +125,7 @@
         "output": "capture",
         "timeoutSec": 20
       },
-      "nexadev.api.clearHistory": {
+      "nexadev.api-workbench.clearHistory": {
         "type": "sequence",
         "steps": [
           {
@@ -147,7 +147,7 @@
           }
         ]
       },
-      "nexadev.api.saveRequest": {
+      "nexadev.api-workbench.saveRequest": {
         "type": "sequence",
         "steps": [
           {
@@ -196,7 +196,7 @@
           }
         ]
       },
-      "nexadev.api.listRequests": {
+      "nexadev.api-workbench.listRequests": {
         "type": "sandboxExec",
         "command": [
           "sh",
@@ -207,7 +207,7 @@
         "output": "capture",
         "timeoutSec": 20
       },
-      "nexadev.api.runRequest": {
+      "nexadev.api-workbench.runRequest": {
         "type": "sequence",
         "steps": [
           {
@@ -250,7 +250,7 @@
           }
         ]
       },
-      "nexadev.api.deleteRequest": {
+      "nexadev.api-workbench.deleteRequest": {
         "type": "sequence",
         "steps": [
           {
@@ -278,7 +278,7 @@
           }
         ]
       },
-      "nexadev.api.exportRequests": {
+      "nexadev.api-workbench.exportRequests": {
         "type": "sequence",
         "steps": [
           {
@@ -301,7 +301,7 @@
           }
         ]
       },
-      "nexadev.api.importRequests": {
+      "nexadev.api-workbench.importRequests": {
         "type": "sequence",
         "steps": [
           {
