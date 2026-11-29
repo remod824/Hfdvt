@@ -192,13 +192,18 @@ def rollback(scope, name, version_id, confirmation):
     source = history_dir / f"{version_id}.md"
     if source.is_symlink() or not source.is_file():
         fail("Snapshot not found.")
-    # Keep the current version recoverable before restoring an older snapshot.
-    snapshot(scope, name)
+    # Validate the snapshot in a sibling staging directory before touching the
+    # active Skill. A corrupt/edited snapshot must never replace a working file.
     data = source.read_bytes()
-    tmp = folder / "SKILL.md.tmp"
-    tmp.write_bytes(data)
-    os.replace(tmp, folder / "SKILL.md")
-    validate_skill(folder, name)
+    with tempfile.TemporaryDirectory(prefix="nexadev-rollback-", dir=folder.parent) as tmp_dir:
+        staged = Path(tmp_dir) / name
+        staged.mkdir()
+        staged_file = staged / "SKILL.md"
+        staged_file.write_bytes(data)
+        validate_skill(staged, name)
+        # Keep the current version recoverable only after the candidate is valid.
+        snapshot(scope, name)
+        os.replace(staged_file, folder / "SKILL.md")
     print(f"Restored {name} from {version_id}")
 
 
