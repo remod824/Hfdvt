@@ -15,7 +15,7 @@ sh -n "$PREVIEW"
 python3 - "$ROOT/extensions/nexadev.api-workbench/package.json" <<'PYMANIFEST'
 import json, sys
 p=json.load(open(sys.argv[1], encoding="utf-8"))
-steps=p["easyide"]["actions"]["nexadev.api.send"]["steps"]
+steps=p["easyide"]["actions"]["nexadev.api-workbench.send"]["steps"]
 assert [steps[i]["id"] for i in range(5)] == ["method", "url", "headers", "query", "body"]
 assert "command" not in steps[4]
 run=steps[5]
