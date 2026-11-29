@@ -36,14 +36,18 @@ boundary.
 ## Remaining work
 
 - First-run runtime progress, integrity checks, recovery/upgrade controls and arm64 device verification.
-- AI agent still needs project indexing, plan preview, multi-file diff/checkpoints,
-  request cancellation, token/cost accounting, persistent conversation history and
-  on-device verification.
-- Embedded WebView preview, hot reload UI, Android lifecycle cleanup and device testing.
+- AI agent still needs a production unified-diff/hunk review, cost estimates and on-device
+  provider/credential verification. Project inventory, staged multi-file proposals,
+  persistent checkpoints, cancellation and conversation history are implemented.
+- Embedded WebView preview now pauses/resumes with Android lifecycle and switches to a
+  desktop browser User-Agent as well as a wide viewport; framework HMR behavior and
+  background/process-death behavior still require arm64 device validation.
 - API encrypted environment profiles and UI-managed secret references.
-- GitHub OAuth/device flow, merge-conflict editor and credential-recovery device tests.
-- Native MCP transport/runtime, tool discovery, per-tool approval prompts and runtime allowlists.
+- GitHub OAuth/device flow, native merge-conflict editor and credential-recovery device tests.
+- Persistent MCP sessions, AI-agent integration, OAuth/secret storage and device validation.
 - Skills registry browsing, per-agent scope grants and device-level validation.
+- Runtime bootstrap progress/recovery/upgrade UI, combined presets and real framework
+  install/build/launch/reopen tests on arm64 Android.
 - Accessibility, localization, low-memory, crash recovery, backup/restore and migration tests.
 
 See [the parity tracker](docs/POLYDEV-PARITY.md) for implementation status and release gates.
