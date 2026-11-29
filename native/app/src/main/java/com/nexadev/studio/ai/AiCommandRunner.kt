@@ -47,8 +47,16 @@ class AiCommandRunner(
             }
         } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
             timedOut = true
-            process.kill()
+            runCatching { process.kill() }
             124
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            // Closing the chat or leaving the workspace must not orphan a long-running test.
+            runCatching { process.kill() }
+            throw cancelled
+        } catch (failure: Throwable) {
+            // A stream/runtime failure can otherwise leave the child process running.
+            runCatching { process.kill() }
+            throw failure
         }
         Result(exit, output.toString(), timedOut)
     }
