@@ -61,6 +61,8 @@ grep -q '"ok": true' "$TMP/response"
 [ "$(wc -l < "$FAKE_CAPTURE")" -eq 2 ]
 [ "$(wc -l < "$FAKE_QUERY")" -eq 2 ]
 grep -q 'https://example.com' "$HOME/.nexadev/api-history.tsv"
+[ "$(stat -c '%a' "$HOME/.nexadev")" = 700 ] || { echo "NexaDev state directory is not private" >&2; exit 1; }
+[ "$(stat -c '%a' "$HOME/.nexadev/api-history.tsv")" = 600 ] || { echo "API history file is not private" >&2; exit 1; }
 if grep -q 'do-not-store\|hello world\|filter=' "$HOME/.nexadev/api-history.tsv"; then echo "query values leaked into history" >&2; exit 1; fi
 sh "$HISTORY" show > "$TMP/history"
 grep -q 'Recent requests' "$TMP/history"
@@ -181,6 +183,14 @@ if HOME="$TMP/linked-home" sh "$PREVIEW" status >/dev/null 2>&1; then
 fi
 test ! -e "$TMP/linked-home/outside/api-collections"
 test ! -e "$TMP/linked-home/outside/api-history.tsv"
+mkdir -p "$TMP/linked-history-home/.nexadev" "$TMP/linked-history-home/outside"
+printf 'untouched' > "$TMP/linked-history-home/outside/history"
+ln -s "$TMP/linked-history-home/outside/history" "$TMP/linked-history-home/.nexadev/api-history.tsv"
+if HOME="$TMP/linked-history-home" PATH="$TMP/fakebin:$REAL_PATH" sh "$API" GET https://example.com "" "" >/dev/null 2>&1; then
+  echo "API request client followed a symlinked history file" >&2
+  exit 1
+fi
+[ "$(cat "$TMP/linked-history-home/outside/history")" = untouched ] || { echo "API history symlink target was modified" >&2; exit 1; }
 test ! -e "$TMP/linked-home/outside/servers"
 sh "$PREVIEW" start 18768 'python3 -m http.server 18768 --bind 127.0.0.1' > "$TMP/server-18768"
 sh "$PREVIEW" start 18769 'python3 -m http.server 18769 --bind 127.0.0.1' > "$TMP/server-18769"
