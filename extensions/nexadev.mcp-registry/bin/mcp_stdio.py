@@ -180,6 +180,75 @@ def tools_action(session, info):
     print(json.dumps({"server": info.get("serverInfo", {}), "tools": safe},
                      ensure_ascii=False, indent=2))
 
+def validate_schema(value, schema, path="$", depth=0):
+    """Validate the bounded JSON Schema subset used by MCP tool input objects."""
+    if depth > 16:
+        return [f"{path}: schema nesting exceeds 16 levels"]
+    if not isinstance(schema, dict):
+        return [f"{path}: invalid schema object"]
+    supported = {"type", "properties", "required", "additionalProperties", "enum",
+                 "minLength", "maxLength", "minItems", "maxItems", "minimum",
+                 "maximum", "description", "title", "default", "$schema", "$id"}
+    unknown = set(schema) - supported
+    if unknown:
+        return [f"{path}: unsupported schema keyword(s): {', '.join(sorted(unknown))}"]
+    errors = []
+    expected = schema.get("type")
+    types = expected if isinstance(expected, list) else [expected]
+    if expected is not None:
+        if not types or any(t not in {"object", "array", "string", "integer", "number", "boolean", "null"} for t in types):
+            return [f"{path}: unsupported schema type"]
+        def matches(t):
+            if t == "object": return isinstance(value, dict)
+            if t == "array": return isinstance(value, list)
+            if t == "string": return isinstance(value, str)
+            if t == "integer": return isinstance(value, int) and not isinstance(value, bool)
+            if t == "number": return isinstance(value, (int, float)) and not isinstance(value, bool)
+            if t == "boolean": return isinstance(value, bool)
+            return value is None
+        if not any(matches(t) for t in types):
+            return [f"{path}: expected {' or '.join(types)}"]
+    if "enum" in schema:
+        choices = schema["enum"]
+        if not isinstance(choices, list) or len(choices) > 100:
+            return [f"{path}: invalid enum definition"]
+        if value not in choices:
+            errors.append(f"{path}: value is not one of the allowed choices")
+    if isinstance(value, dict):
+        properties = schema.get("properties", {})
+        required = schema.get("required", [])
+        additional = schema.get("additionalProperties", True)
+        if not isinstance(properties, dict) or len(properties) > 100:
+            return [f"{path}: invalid properties definition"]
+        if not isinstance(required, list) or len(required) > 100 or not all(isinstance(k, str) for k in required):
+            return [f"{path}: invalid required definition"]
+        if not isinstance(additional, bool):
+            return [f"{path}: additionalProperties must be boolean"]
+        for key in required:
+            if key not in value:
+                errors.append(f"{path}.{key}: required property is missing")
+        for key, child in value.items():
+            if key in properties:
+                errors.extend(validate_schema(child, properties[key], f"{path}.{key}", depth + 1))
+            elif not additional:
+                errors.append(f"{path}.{key}: unexpected property")
+    if isinstance(value, str):
+        if "minLength" in schema and (not isinstance(schema["minLength"], int) or len(value) < schema["minLength"]):
+            errors.append(f"{path}: string is shorter than minLength")
+        if "maxLength" in schema and (not isinstance(schema["maxLength"], int) or len(value) > schema["maxLength"]):
+            errors.append(f"{path}: string exceeds maxLength")
+    if isinstance(value, list):
+        if "minItems" in schema and (not isinstance(schema["minItems"], int) or len(value) < schema["minItems"]):
+            errors.append(f"{path}: array has fewer than minItems")
+        if "maxItems" in schema and (not isinstance(schema["maxItems"], int) or len(value) > schema["maxItems"]):
+            errors.append(f"{path}: array exceeds maxItems")
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and (not isinstance(schema["minimum"], (int, float)) or value < schema["minimum"]):
+            errors.append(f"{path}: number is below minimum")
+        if "maximum" in schema and (not isinstance(schema["maximum"], (int, float)) or value > schema["maximum"]):
+            errors.append(f"{path}: number exceeds maximum")
+    return errors
+
 def call_action(session, info, tool_name, raw_arguments):
     if not tool_name or len(tool_name) > 128:
         fail("Invalid MCP tool name")
@@ -195,8 +264,13 @@ def call_action(session, info, tool_name, raw_arguments):
     tools = listed.get("tools", []) if isinstance(listed, dict) else []
     if not isinstance(tools, list) or len(tools) > MAX_TOOLS:
         fail("MCP server returned an invalid or oversized tools list")
-    if not any(isinstance(item, dict) and item.get("name") == tool_name for item in tools):
+    selected = next((item for item in tools if isinstance(item, dict) and item.get("name") == tool_name), None)
+    if selected is None:
         fail("Selected tool is not exposed by this server")
+    schema = selected.get("inputSchema", {})
+    schema_errors = validate_schema(arguments, schema)
+    if schema_errors:
+        fail("MCP tool arguments failed input schema validation: " + "; ".join(schema_errors[:8]))
     result = session.request("tools/call", {"name": tool_name, "arguments": arguments})
     output = json.dumps(result, ensure_ascii=False, indent=2)
     if len(output.encode("utf-8")) > MAX_LINE:
