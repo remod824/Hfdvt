@@ -61,7 +61,7 @@ automated tests, and device-level verification exist.
 - [x] Initial start/stop/status/log process manager with PID and log tracking
 - [x] Startup listener verification, port-collision checks, process-group termination when setsid is available, and `/proc` start-time PID identity checks to avoid signalling a reused PID (Linux smoke-tested)
 - [ ] Android app lifecycle cleanup, background recovery and device-level descendant-process tests
-- [ ] Local WebView preview with reload, viewport controls and error console
+- [x] Local WebView preview with manual reload, mobile/desktop viewport controls and JavaScript warning/error console (device verification remains open)
 - [ ] Hot reload where the selected framework supports it
 - [ ] Tests for app backgrounding, process death and cleanup
 
