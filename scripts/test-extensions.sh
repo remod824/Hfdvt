@@ -141,7 +141,7 @@ module.write_all({"private-test":{"name":"private-test","method":"POST","url":"h
 captured = {}
 class Result:
     returncode = 0
-    stdout = "HTTP_STATUS=200\n=== BODY (first 200 KB; JSON formatted when possible) ===\n{\\"ok\\":true}\n"
+    stdout = "HTTP_STATUS=200\n=== BODY (first 200 KB; JSON formatted when possible) ===\nok\n"
     stderr = ""
 def fake_run(argv, **kwargs):
     captured["argv"] = argv
