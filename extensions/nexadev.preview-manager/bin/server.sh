@@ -72,7 +72,7 @@ case "$action" in
     echo "Selected available preview port $selected."
     NEXADEV_PREVIEW_PORT="$selected"
     export NEXADEV_PREVIEW_PORT
-    exec "$0" start "$selected" "$command"
+    exec sh "$0" start "$selected" "$command"
     ;;
   discover)
     candidates=${NEXADEV_PREVIEW_PORTS:-"5173 4173 3000 3001 8080 8000 5000 4200 4321"}
