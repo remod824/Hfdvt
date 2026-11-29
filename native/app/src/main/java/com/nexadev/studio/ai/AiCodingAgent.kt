@@ -31,6 +31,11 @@ class AiCodingAgent(
     private val pendingCallIds = linkedMapOf<String, String>()
     private val appliedChanges = ArrayDeque<String>()
 
+    init {
+        appliedChanges.addAll(workspace.undoIds())
+        while (appliedChanges.size > MAX_UNDO_ENTRIES) appliedChanges.removeFirst()
+    }
+
     @Synchronized
     fun runTurn(providerId: String, model: String, prompt: String): TurnResult =
         runTurnInternal(providerId, model, prompt, {})

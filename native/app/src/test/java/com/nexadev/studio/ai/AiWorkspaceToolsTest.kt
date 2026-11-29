@@ -164,5 +164,42 @@ class AiWorkspaceToolsTest {
             assertThrows(IllegalArgumentException::class.java) { tools.listProjectFiles(0) }
         } finally { root.deleteRecursively() }
     }
+    @Test fun approvedChangesSurviveWorkspaceRecreationAndCanBeUndone() {
+        val root = Files.createTempDirectory("nexadev-workspace-checkpoints").toFile()
+        val privateStore = Files.createTempDirectory("nexadev-checkpoints").toFile()
+        try {
+            val file = root.resolve("src/main.kt").apply { parentFile.mkdirs(); writeText("before") }
+            val first = AiWorkspaceTools(root, privateStore)
+            val proposal = first.proposeWrite("src/main.kt", "after")
+            val id = first.approve(proposal.id)
+            assertEquals("after", file.readText())
+
+            val reopened = AiWorkspaceTools(root, privateStore)
+            assertEquals(listOf(id), reopened.undoIds())
+            reopened.undo(id)
+            assertEquals("before", file.readText())
+            assertTrue(reopened.undoIds().isEmpty())
+        } finally {
+            root.deleteRecursively()
+            privateStore.deleteRecursively()
+        }
+    }
+
+    @Test fun createdFileCheckpointSurvivesRestartAndUndoRemovesIt() {
+        val root = Files.createTempDirectory("nexadev-workspace-created").toFile()
+        val privateStore = Files.createTempDirectory("nexadev-checkpoints").toFile()
+        try {
+            val first = AiWorkspaceTools(root, privateStore)
+            val proposal = first.proposeWrite("new.txt", "created")
+            val id = first.approve(proposal.id)
+            assertTrue(root.resolve("new.txt").exists())
+            AiWorkspaceTools(root, privateStore).undo(id)
+            assertFalse(root.resolve("new.txt").exists())
+        } finally {
+            root.deleteRecursively()
+            privateStore.deleteRecursively()
+        }
+    }
+
 
 }

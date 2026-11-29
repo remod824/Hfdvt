@@ -5,10 +5,12 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.UUID
+import org.json.JSONObject
 
 /** Workspace-scoped file tools. Writes are staged and require an explicit approval call. */
-class AiWorkspaceTools(workspace: File) {
+class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
     private val root = workspace.canonicalFile
+    private val checkpointDirectory = checkpointStorage?.let { File(it, sha256(root.path.toByteArray(Charsets.UTF_8))) }
     private val staged = linkedMapOf<String, Change>()
     private val undo = linkedMapOf<String, AppliedChange>()
 
@@ -50,12 +52,15 @@ class AiWorkspaceTools(workspace: File) {
 
     private data class AppliedChange(
         val file: File,
+        val relativePath: String,
         val before: ByteArray?,
         val afterHash: String,
+        val createdAt: Long,
     )
 
     init {
         require(root.isDirectory) { "Workspace must be an existing directory" }
+        checkpointDirectory?.let(::loadCheckpoints)
     }
 
     @Synchronized fun readFile(path: String): String {
@@ -123,11 +128,21 @@ class AiWorkspaceTools(workspace: File) {
         require(!Files.isSymbolicLink(change.file.toPath())) {
             "Symbolic links are not writable through AI tools"
         }
-        atomicWrite(change.file, change.after)
-        staged.remove(changeId)
         val appliedId = UUID.randomUUID().toString()
-        if (undo.size >= MAX_UNDO_ENTRIES) undo.remove(undo.keys.first())
-        undo[appliedId] = AppliedChange(change.file, change.before, sha256(change.after))
+        val applied = AppliedChange(
+            change.file, change.file.relativeTo(root).invariantSeparatorsPath,
+            change.before, sha256(change.after), System.currentTimeMillis(),
+        )
+        saveCheckpoint(appliedId, applied)
+        try {
+            atomicWrite(change.file, change.after)
+        } catch (failure: Exception) {
+            removeCheckpoint(appliedId)
+            throw failure
+        }
+        staged.remove(changeId)
+        undo[appliedId] = applied
+        trimUndo()
         return appliedId
     }
 
@@ -146,10 +161,85 @@ class AiWorkspaceTools(workspace: File) {
             atomicWrite(change.file, change.before)
         }
         undo.remove(appliedChangeId)
+        removeCheckpoint(appliedChangeId)
     }
+
+    @Synchronized fun undoIds(): List<String> = undo.keys.toList()
 
     @Synchronized fun discard(changeId: String) {
         require(staged.remove(changeId) != null) { "Change is missing or already handled" }
+    }
+
+    private fun saveCheckpoint(id: String, change: AppliedChange) {
+        val directory = checkpointDirectory ?: return
+        val parent = directory.parentFile ?: error("Invalid checkpoint directory")
+        require(!Files.isSymbolicLink(parent.toPath()) && !Files.isSymbolicLink(directory.toPath())) {
+            "Checkpoint storage cannot be a symbolic link"
+        }
+        parent.mkdirs()
+        directory.mkdirs()
+        require(directory.isDirectory && !Files.isSymbolicLink(directory.toPath())) {
+            "Cannot create private AI checkpoint storage"
+        }
+        val beforeFile = File(directory, "$id.before")
+        try {
+            if (change.before != null) atomicWrite(beforeFile, change.before)
+            val metadata = JSONObject()
+                .put("version", 1)
+                .put("path", change.relativePath)
+                .put("beforeExists", change.before != null)
+                .put("beforeHash", change.before?.let(::sha256) ?: JSONObject.NULL)
+                .put("afterHash", change.afterHash)
+                .put("createdAt", change.createdAt)
+            atomicWrite(File(directory, "$id.json"), metadata.toString().toByteArray(Charsets.UTF_8))
+        } catch (failure: Exception) {
+            beforeFile.delete()
+            throw failure
+        }
+    }
+
+    private fun loadCheckpoints(directory: File) {
+        val parent = directory.parentFile ?: return
+        if (Files.isSymbolicLink(parent.toPath()) || Files.isSymbolicLink(directory.toPath()) || !directory.isDirectory) return
+        val records = directory.listFiles { file -> file.name.endsWith(".json") && !Files.isSymbolicLink(file.toPath()) }
+            ?: return
+        records.sortedBy { it.lastModified() }.forEach { record ->
+            runCatching {
+                require(record.length() in 1..32_768)
+                val id = record.name.removeSuffix(".json")
+                require(UUID.fromString(id).toString() == id)
+                val metadata = JSONObject(record.readText(Charsets.UTF_8))
+                require(metadata.optInt("version") == 1)
+                val path = metadata.getString("path")
+                val file = resolve(path)
+                require(!isSensitive(file.name))
+                val before = if (metadata.getBoolean("beforeExists")) {
+                    val saved = File(directory, "$id.before")
+                    require(!Files.isSymbolicLink(saved.toPath()) && saved.isFile && saved.length() <= MAX_FILE_BYTES)
+                    saved.readBytes().also { bytes ->
+                        require(sha256(bytes) == metadata.getString("beforeHash"))
+                    }
+                } else null
+                val afterHash = metadata.getString("afterHash")
+                require(HASH.matches(afterHash))
+                undo[id] = AppliedChange(file, path, before, afterHash, metadata.optLong("createdAt"))
+            }
+        }
+        trimUndo()
+    }
+
+    private fun removeCheckpoint(id: String) {
+        val directory = checkpointDirectory ?: return
+        File(directory, "$id.json").delete()
+        File(directory, "$id.before").delete()
+    }
+
+    private fun trimUndo() {
+        while (undo.size > MAX_UNDO_ENTRIES) {
+            val oldest = undo.keys.first()
+            undo.remove(oldest)
+            removeCheckpoint(oldest)
+        }
     }
 
     private fun resolve(path: String): File {
@@ -230,6 +320,7 @@ class AiWorkspaceTools(workspace: File) {
         const val MAX_UNDO_ENTRIES = 20
         const val MAX_LINE_CHARS = 1000
         const val MAX_DIFF_CHARS = 64 * 1024
+        val HASH = Regex("[a-f0-9]{64}")
         val IGNORED_DIRS = setOf(".git", ".ssh", ".npm", ".gradle", "node_modules", "build", ".idea", ".aws", ".azure", ".config", ".docker", ".gnupg")
         val BLOCKED_DIRS = IGNORED_DIRS
         val SENSITIVE_NAMES = setOf("id_rsa", "id_ed25519", "credentials", "credentials.json",

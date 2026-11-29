@@ -51,10 +51,13 @@ automated tests, and device-level verification exist.
 - [x] Native workspace-scoped file search/read and bounded text-file proposals; symlink/path traversal checks and size limits
 - [x] Staged file-write review UI with explicit apply/reject and conflict detection
 - [x] Fixed, project-detected test tasks with confirmation, bounded output and a two-minute timeout; PRoot is not a security boundary
-- [ ] Project indexing, patch/move tools and persistent checkpoints
+- [ ] Project indexing and patch/move tools
+- [x] Persistent per-project AI file checkpoints: before-content snapshots and content-hash guarded undo survive app restarts.
 - [x] Multi-file write proposals are staged as one review batch with independent per-file apply/reject controls (automated workspace staging test added; full Android device verification remains open)
-- [ ] Plan preview and user approval before destructive or network actions; multi-file approval UI
-- [ ] Production unified-diff review, per-file accept/reject and persistent checkpoints/undo
+- [x] Multi-file approval UI: batched proposals are reviewed and accepted/rejected per file before the agent resumes.
+- [ ] Plan preview for destructive or network actions (the current AI toolset does not expose those actions).
+- [x] Per-file accept/reject and persistent content-hash guarded undo checkpoints.
+- [ ] Production unified-diff review with context and richer hunk controls; current preview is a basic bounded line diff.
 - [x] Bounded conversation/tool payloads, network timeouts and streamed response text
 - [x] Active AI HTTP request cancellation disconnects all tracked calls; disposing the chat panel cancels active requests (automated cancellation regression test; device verification remains open).
 - [x] Provider-reported prompt/completion token usage is displayed when available.

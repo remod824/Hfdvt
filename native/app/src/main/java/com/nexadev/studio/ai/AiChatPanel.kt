@@ -44,7 +44,7 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
     DisposableEffect(client) {
         onDispose { client.cancelCurrentRequest() }
     }
-    val workspace = remember(projectRoot) { AiWorkspaceTools(projectRoot) }
+    val workspace = remember(projectRoot, context) { AiWorkspaceTools(projectRoot, File(context.noBackupFilesDir, "nexadev-ai-checkpoints")) }
     val historyStore = remember(projectRoot, context) { AiConversationStore(File(context.noBackupFilesDir, "nexadev-ai-history"), projectRoot) }
     val agent = remember(projectRoot, vault, historyStore) { AiCodingAgent(vault, client, workspace, historyStore) }
     val runner = remember(projectRoot, environmentId, linux) { AiCommandRunner(linux, environmentId, projectRoot) }
