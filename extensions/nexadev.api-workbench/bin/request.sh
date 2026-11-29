@@ -7,7 +7,18 @@ headers=${3:-}
 body=${4:-}
 query=${5:-}
 state_dir="${HOME:-/tmp}/.nexadev"
+history_file="$state_dir/api-history.tsv"
+umask 077
 [ ! -L "$state_dir" ] || { echo "Refusing to use a symlinked NexaDev state directory." >&2; exit 2; }
+mkdir -p "$state_dir"
+chmod 700 "$state_dir"
+[ ! -L "$history_file" ] || { echo "Refusing to append to a symlinked API history file." >&2; exit 2; }
+if [ -e "$history_file" ] && [ ! -f "$history_file" ]; then
+  echo "API history path is not a regular file." >&2
+  exit 2
+fi
+: >> "$history_file"
+chmod 600 "$history_file"
 case "$method" in GET|POST|PUT|PATCH|DELETE|HEAD) ;; *) echo "Unsupported HTTP method" >&2; exit 2 ;; esac
 case "$url" in http://*|https://*) ;; *) echo "URL must start with http:// or https://" >&2; exit 2 ;; esac
 authority=$(printf "%s" "$url" | sed -E 's#^https?://([^/?]*).*#\1#')
@@ -61,12 +72,11 @@ else
   echo "Request failed (curl exit $code). Check URL, network and TLS settings." >&2
   exit "$code"
 fi
-mkdir -p "${HOME:-/tmp}/.nexadev"
 # Keep only method, query-free URL, status and duration; never save headers/body/query values.
 safe_url=$(printf '%s' "$url" | sed -E 's#^(https?://)[^/@]*@#\1#; s/[?#].*$//')
 status=$(sed -n 's/^HTTP_STATUS=//p' "$tmp/meta" | tail -n 1)
 elapsed=$(sed -n 's/^TOTAL_TIME_SECONDS=//p' "$tmp/meta" | tail -n 1)
-printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$method" "$safe_url" "$status" "$elapsed" >> "${HOME:-/tmp}/.nexadev/api-history.tsv"
+printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$method" "$safe_url" "$status" "$elapsed" >> "$history_file"
 echo "=== RESPONSE ==="
 cat "$tmp/meta"
 echo "=== HEADERS ==="
