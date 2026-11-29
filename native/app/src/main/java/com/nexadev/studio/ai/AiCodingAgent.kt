@@ -11,6 +11,7 @@ class AiCodingAgent(
     private val vault: AiProviderVault,
     private val client: AiProviderClient,
     private val workspace: AiWorkspaceTools,
+    private val historyStore: AiConversationStore? = null,
 ) {
     sealed interface TurnResult {
         data class Reply(val text: String, val promptTokens: Int? = null, val completionTokens: Int? = null) : TurnResult
@@ -49,7 +50,8 @@ class AiCodingAgent(
         if (pending.isNotEmpty()) return TurnResult.Failed("Approve or reject the pending file change first")
         val active = conversation?.takeIf {
             it.providerId == providerId && it.model == model && it.apiKey == key
-        } ?: Conversation(providerId, model, key, JSONArray().put(message("system", SYSTEM_PROMPT)))
+        } ?: Conversation(providerId, model, key, historyStore?.load(providerId, model)
+            ?: JSONArray().put(message("system", SYSTEM_PROMPT)))
             .also { conversation = it }
         while (active.messages.length() > MAX_HISTORY_MESSAGES) active.messages.remove(1)
         active.messages.put(message("user", prompt))
@@ -83,6 +85,25 @@ class AiCodingAgent(
         return runLoop(active, onText)
     }
 
+    /** Restore selected history. API credentials are always fetched afresh from Android Keystore. */
+    @Synchronized
+    fun restoreConversation(providerId: String, model: String): List<Pair<String, String>>? {
+        if (pending.isNotEmpty() || model.isBlank()) return null
+        if (vault.profiles().none { it.id == providerId }) return null
+        val key = vault.apiKeyFor(providerId) ?: return null
+        val saved = historyStore?.load(providerId, model) ?: return null
+        conversation = Conversation(providerId, model, key, saved)
+        return buildList {
+            for (index in 0 until saved.length()) {
+                val item = saved.optJSONObject(index) ?: continue
+                val role = item.optString("role")
+                if (role !in setOf("user", "assistant") || item.isNull("content")) continue
+                val content = item.optString("content")
+                if (content.isNotBlank()) add((if (role == "user") "Вы" else "AI") to content)
+            }
+        }
+    }
+
     @Synchronized
     fun hasPendingProposal(proposalId: String): Boolean = pending.containsKey(proposalId)
 
@@ -105,6 +126,7 @@ class AiCodingAgent(
         pending.clear()
         pendingCallIds.clear()
         conversation = null
+        historyStore?.clear()
     }
 
     private fun runLoop(active: Conversation, onText: (String) -> Unit): TurnResult {
@@ -122,7 +144,9 @@ class AiCodingAgent(
             if (completion.toolCalls.isEmpty()) {
                 val reply = completion.text.ifBlank { "The model returned an empty response." }
                 active.messages.put(message("assistant", reply))
-                return TurnResult.Reply(reply)
+                while (active.messages.length() > MAX_HISTORY_MESSAGES) active.messages.remove(1)
+                runCatching { historyStore?.save(active.providerId, active.model, active.messages) }
+                return TurnResult.Reply(reply, if (usageReported) promptTokens else null, if (usageReported) completionTokens else null)
             }
             val assistant = JSONObject().put("role", "assistant")
                 .put("content", completion.text.ifBlank { JSONObject.NULL })

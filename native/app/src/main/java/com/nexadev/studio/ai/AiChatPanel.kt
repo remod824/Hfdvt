@@ -12,6 +12,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,12 +39,14 @@ import java.io.File
 
 @Composable
 fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String, linux: LinuxEnvironment, onDismiss: () -> Unit) {
+    val context = LocalContext.current
     val client = remember { AiProviderClient() }
     DisposableEffect(client) {
         onDispose { client.cancelCurrentRequest() }
     }
     val workspace = remember(projectRoot) { AiWorkspaceTools(projectRoot) }
-    val agent = remember(projectRoot, vault) { AiCodingAgent(vault, client, workspace) }
+    val historyStore = remember(projectRoot, context) { AiConversationStore(File(context.noBackupFilesDir, "nexadev-ai-history"), projectRoot) }
+    val agent = remember(projectRoot, vault, historyStore) { AiCodingAgent(vault, client, workspace, historyStore) }
     val runner = remember(projectRoot, environmentId, linux) { AiCommandRunner(linux, environmentId, projectRoot) }
     val profiles = remember { mutableStateListOf<AiProviderProfile>().apply { addAll(runCatching { vault.profiles() }.getOrDefault(emptyList())) } }
     val messages = remember { mutableStateListOf<Pair<String, String>>() }
@@ -160,6 +163,22 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                     messages.forEach { (who, text) -> Text("$who: $text", style = MaterialTheme.typography.bodyMedium) }
                     if (streamingText.isNotEmpty()) Text("AI: $streamingText", color = MaterialTheme.colorScheme.primary)
                     if (busy) Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { CircularProgressIndicator(); Text("Выполняется запрос…") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(enabled = !busy && proposals.isEmpty() && providerId.isNotBlank() && model.isNotBlank(),
+                        onClick = {
+                            val restored = agent.restoreConversation(providerId, model)
+                            if (restored != null) {
+                                messages.clear()
+                                messages.addAll(restored)
+                                status = "История диалога восстановлена"
+                            } else status = "Сохранённая история для этой модели не найдена"
+                        }) { Text("Восстановить историю") }
+                    OutlinedButton(enabled = !busy && proposals.isEmpty() && messages.isNotEmpty(), onClick = {
+                        runCatching { agent.clearConversation() }
+                            .onSuccess { messages.clear(); streamingText = ""; status = "История диалога очищена" }
+                            .onFailure { status = it.message ?: "Не удалось очистить историю" }
+                    }) { Text("Очистить историю") }
                 }
                 OutlinedTextField(prompt, { prompt = it }, label = { Text("Задача для AI") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 Button(enabled = !busy && proposals.isEmpty() && providerId.isNotBlank() && model.isNotBlank() && prompt.isNotBlank(), onClick = {

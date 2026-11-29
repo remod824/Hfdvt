@@ -249,4 +249,41 @@ data: [DONE]
         }
     }
 
+    @Test fun conversationHistoryIsBoundedProjectScopedAndDoesNotPersistCredentials() {
+        val root = java.nio.file.Files.createTempDirectory("nexadev-history").toFile()
+        val projectA = java.io.File(root, "project-a").apply { mkdirs() }
+        val projectB = java.io.File(root, "project-b").apply { mkdirs() }
+        val directory = java.io.File(root, "private")
+        try {
+            val storeA = AiConversationStore(directory, projectA)
+            val storeB = AiConversationStore(directory, projectB)
+            val history = org.json.JSONArray()
+                .put(JSONObject().put("role", "system").put("content", "system prompt"))
+                .put(JSONObject().put("role", "user").put("content", "hello"))
+                .put(JSONObject().put("role", "assistant").put("content", "world"))
+            storeA.save("provider-a", "model-a", history)
+            assertEquals(3, storeA.load("provider-a", "model-a")?.length())
+            assertEquals(null, storeA.load("provider-b", "model-a"))
+            assertEquals(null, storeB.load("provider-a", "model-a"))
+            assertTrue(!directory.listFiles()!!.single().readText().contains("api-secret"))
+            assertEquals(null, storeA.load("provider-a", "other-model"))
+            storeA.clear()
+            assertEquals(null, storeA.load("provider-a", "model-a"))
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test fun conversationHistoryRejectsInvalidRolesAndOversizedMessages() {
+        val root = java.nio.file.Files.createTempDirectory("nexadev-history-invalid").toFile()
+        try {
+            val store = AiConversationStore(root, root)
+            val invalid = org.json.JSONArray()
+                .put(JSONObject().put("role", "system").put("content", "ok"))
+                .put(JSONObject().put("role", "developer").put("content", "not allowed"))
+            assertTrue(runCatching { store.save("provider-a", "model-a", invalid) }.isFailure)
+            val oversized = org.json.JSONArray().put(JSONObject().put("role", "system")
+                .put("content", "x".repeat(520 * 1024)))
+            assertTrue(runCatching { store.save("provider-a", "model-a", oversized) }.isFailure)
+        } finally { root.deleteRecursively() }
+    }
+
 }
