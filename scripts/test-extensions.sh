@@ -80,7 +80,8 @@ else
   [ "$code" = 7 ] || { echo "curl exit code was not propagated: $code" >&2; exit 1; }
 fi
 if sh "$PREVIEW" start 80 'echo unsafe' >/dev/null 2>&1; then echo "invalid preview port was accepted" >&2; exit 1; fi
-NEXADEV_PREVIEW_PORTS="18766 18767" sh "$PREVIEW" discover | grep -q "port=18766 state=available"
+discover_output=$(NEXADEV_PREVIEW_PORTS="18766 18767" sh "$PREVIEW" discover)
+case "$discover_output" in *"port=18766 state=available"*) ;; *) echo "preview port discovery did not report an available port" >&2; exit 1 ;; esac
 export PATH="$REAL_PATH"
 if sh "$PREVIEW" start 18764 'sleep 30' >/dev/null 2>&1; then echo "non-listening process was marked ready" >&2; exit 1; fi
 sh "$PREVIEW" start 18765 'python3 -m http.server 18765 --bind 127.0.0.1' > "$TMP/server-start"

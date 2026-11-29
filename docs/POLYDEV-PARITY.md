@@ -20,7 +20,7 @@ automated tests, and device-level verification exist.
 
 ## NexaDev parity work
 
-### Current implementation status (2026-11-28)
+### Current implementation status (2026-11-29)
 - [x] NexaDev app ID, display name and adaptive launcher branding are applied by the reproducible build script.
 - [x] Native NexaDev AI panel is wired into the active workspace with Android Keystore-backed provider profiles, OpenAI-compatible model discovery, streaming chat, workspace-scoped file search/read, staged write approval/rejection, hash-guarded apply/undo and confirmed bounded test tasks. Provider credentials and device behavior still need real-device verification.
 - [x] NexaDev Templates opt-in sample extension is packaged under `assets/extension-samples` with launchers for HTML/CSS/JS, React/Vite, Vue/Vite, Svelte/Vite, Next.js, Express, NestJS and Go. CI checks the manifest, shell syntax and isolated launcher behavior with mocked package managers; real dependency installation, build/reopen smoke tests and device verification remain open.
@@ -39,7 +39,8 @@ automated tests, and device-level verification exist.
 - [x] Initial MCP configuration registry: project-local `.mcp.json` list/add/validate/remove, JSON-array argument validation, atomic writes, 0600 permissions and explicit removal confirmation. This manages config only; it is not an MCP client/runtime.
 - [ ] Framework install/build/launch/reopen smoke tests on arm64 Android; error recovery and offline handling
 - [x] Embedded localhost-only WebView preview with manual reload, external top-level navigation blocked, file/content access disabled and cleartext HTTP allowed only for localhost.
-- [ ] Preview manager: automatic port discovery, viewport controls, error console, hot reload controls, Android lifecycle cleanup and device tests
+- [x] Preview manager: common local development-port discovery and automatic free-port startup, localhost readiness checks, viewport controls and JavaScript warning/error console.
+- [ ] Framework-specific hot reload controls, Android lifecycle cleanup and device tests.
 - [x] Isolated smoke tests for all eight template launchers and safe AI-config scaffold creation (mocked package managers; not real dependency installs)
 - [ ] Template smoke tests: real dependency install, build, launch and reopen on arm64 Android
 
@@ -55,7 +56,8 @@ automated tests, and device-level verification exist.
 - [ ] Plan preview and user approval before destructive or network actions; multi-file approval UI
 - [ ] Production unified-diff review, per-file accept/reject and persistent checkpoints/undo
 - [x] Bounded conversation/tool payloads, network timeouts and streamed response text
-- [ ] Request cancellation, token/cost display, persistent conversation history and on-device verification
+- [x] Active AI HTTP request cancellation disconnects all tracked calls; disposing the chat panel cancels active requests (automated cancellation regression test; device verification remains open).
+- [ ] Token/cost display, persistent conversation history and on-device verification.
 - [ ] Regression tests for path traversal, secrets in logs and failed partial edits
 
 ### 3. Web preview and dev-server manager
