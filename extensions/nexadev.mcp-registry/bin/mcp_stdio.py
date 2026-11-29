@@ -120,15 +120,10 @@ class StdioSession:
             self.process.stdin.close()
         except OSError:
             pass
-        try:
-            self.process.wait(timeout=1)
-        except subprocess.TimeoutExpired:
-            self._terminate_group()
-        if self.process.poll() is None:
-            self._terminate_group()
+        self._terminate_group()
 
     def _terminate_group(self):
-        # Configured MCP commands may spawn helpers; stop the whole process group.
+        # Always clean the group: the MCP parent may exit while helpers survive.
         try:
             os.killpg(self.process.pid, signal.SIGTERM)
         except ProcessLookupError:
@@ -136,10 +131,13 @@ class StdioSession:
         try:
             self.process.wait(timeout=1)
         except subprocess.TimeoutExpired:
-            try:
-                os.killpg(self.process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            pass
+        # Kill remaining descendants even when the direct MCP process already exited.
+        try:
+            os.killpg(self.process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        if self.process.poll() is None:
             self.process.wait()
 
 def with_server(config, name, action):
