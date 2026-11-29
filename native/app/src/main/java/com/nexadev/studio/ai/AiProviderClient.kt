@@ -5,32 +5,30 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 
 /** Minimal OpenAI-compatible transport used by configured providers and local gateways. */
 class AiProviderClient(
     private val connectTimeoutMs: Int = 15_000,
     private val readTimeoutMs: Int = 60_000,
 ) {
-    private var activeConnection: HttpURLConnection? = null
+    private val activeConnections = ConcurrentHashMap.newKeySet<HttpURLConnection>()
 
-    /** Interrupts the active request without poisoning a later request if called after completion. */
+    /** Interrupts every currently active request; completed requests are never retained. */
     fun cancelCurrentRequest() {
-        synchronized(this) {
-            activeConnection?.disconnect()
+        activeConnections.toList().forEach { connection ->
+            runCatching { connection.disconnect() }
         }
     }
 
     private fun track(connection: HttpURLConnection) {
-        synchronized(this) {
-            activeConnection = connection
-        }
+        activeConnections.add(connection)
     }
 
     private fun untrack(connection: HttpURLConnection) {
-        synchronized(this) {
-            if (activeConnection === connection) activeConnection = null
-        }
+        activeConnections.remove(connection)
     }
+
     fun discoverModels(baseUrl: String, apiKey: String): Result<List<String>> = runCatching {
         val root = AiProviderVault.normalizeBaseUrl(baseUrl) ?: error("Invalid provider URL")
         val response = request("$root/models", apiKey, "GET")
