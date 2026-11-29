@@ -351,8 +351,8 @@ diagnostics = APP / "src/main/java/dev/easyide/app/ui/screens/diagnostics/Diagno
 if not diagnostics.is_file():
     raise SystemExit(f"Missing diagnostics screen: {diagnostics}")
 diagnostics_text = diagnostics.read_text()
-old_export = '    val scope = rememberCoroutineScope()\\n\\n    LaunchedEffect(viewModel)'
-new_export = '    val scope = rememberCoroutineScope()\\n    val exportFileName = stringResource(R.string.diag_export_file_name, LocalDate.now())\\n\\n    LaunchedEffect(viewModel)'
+old_export = '    val scope = rememberCoroutineScope()\n\n    LaunchedEffect(viewModel)'
+new_export = '    val scope = rememberCoroutineScope()\n    val exportFileName = stringResource(R.string.diag_export_file_name, LocalDate.now())\n\n    LaunchedEffect(viewModel)'
 if old_export not in diagnostics_text:
     raise SystemExit("Could not locate diagnostics Compose resource insertion point.")
 diagnostics_text = diagnostics_text.replace(old_export, new_export, 1)
