@@ -50,7 +50,8 @@ automated tests, and device-level verification exist.
 - [x] Native workspace-scoped file search/read and bounded text-file proposals; symlink/path traversal checks and size limits
 - [x] Staged file-write review UI with explicit apply/reject and conflict detection
 - [x] Fixed, project-detected test tasks with confirmation, bounded output and a two-minute timeout; PRoot is not a security boundary
-- [ ] Project indexing, patch/move tools, persistent checkpoints and multi-file review
+- [ ] Project indexing, patch/move tools and persistent checkpoints
+- [x] Multi-file write proposals are staged as one review batch with independent per-file apply/reject controls (automated workspace staging test added; full Android device verification remains open)
 - [ ] Plan preview and user approval before destructive or network actions; multi-file approval UI
 - [ ] Production unified-diff review, per-file accept/reject and persistent checkpoints/undo
 - [x] Bounded conversation/tool payloads, network timeouts and streamed response text
