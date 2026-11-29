@@ -178,9 +178,13 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                 if (proposals.isNotEmpty()) {
                     Text("Проверка изменений (${proposals.size} файлов)", style = MaterialTheme.typography.titleMedium)
                     Text("Каждый файл применяется отдельно. AI продолжит работу после решения по всем файлам.", style = MaterialTheme.typography.bodySmall)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
                     proposals.forEach { change ->
                         Column(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 230.dp).verticalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Text(change.path, style = MaterialTheme.typography.titleSmall)
@@ -227,10 +231,11 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                             }
                         }
                     }
+                    }
                 }
 
                 if (undoAvailable) {
-                    OutlinedButton(enabled = !busy, onClick = {
+                    OutlinedButton(enabled = !busy && proposals.isEmpty(), onClick = {
                         busy = true
                         scope.launch {
                             runCatching { withContext(Dispatchers.IO) { agent.undoLastApplied() } }
@@ -271,6 +276,7 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                         .onSuccess {
                             profiles.removeAll { it.id == id }
                             agent.clearConversation()
+                            proposals = emptyList()
                             if (providerId == id) {
                                 providerId = profiles.firstOrNull()?.id.orEmpty()
                                 model = ""

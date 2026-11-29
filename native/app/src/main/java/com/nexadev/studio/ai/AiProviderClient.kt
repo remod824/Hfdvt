@@ -89,7 +89,7 @@ class AiProviderClient(
                     .put("content", stringSchema("Complete proposed UTF-8 file content")), listOf("path", "content")))
         val body = JSONObject().put("model", model).put("messages", messages)
             .put("tools", tools).put("tool_choice", "auto")
-            .put("parallel_tool_calls", false)
+            .put("parallel_tool_calls", true)
         val root = AiProviderVault.normalizeBaseUrl(baseUrl) ?: error("Invalid provider URL")
         val response = request("$root/chat/completions", apiKey, "POST", body.toString())
         val message = JSONObject(response).optJSONArray("choices")
@@ -125,7 +125,7 @@ class AiProviderClient(
 .put(tool("list_project_files", "List a bounded inventory of non-secret project files.", JSONObject(), emptyList()))
             .put(tool("propose_write", "Prepare a file change for user approval.", JSONObject().put("path", stringSchema("Project-relative target path")).put("content", stringSchema("Complete proposed UTF-8 file content")), listOf("path", "content")))
         val body = JSONObject().put("model", model).put("messages", messages).put("tools", tools)
-            .put("tool_choice", "auto").put("parallel_tool_calls", false).put("stream", true)
+            .put("tool_choice", "auto").put("parallel_tool_calls", true).put("stream", true)
         val root = AiProviderVault.normalizeBaseUrl(baseUrl) ?: error("Invalid provider URL")
         val connection = (URL("$root/chat/completions").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; connectTimeout = connectTimeoutMs; readTimeout = readTimeoutMs
@@ -240,7 +240,7 @@ class AiProviderClient(
         const val MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024
         const val MAX_COMPLETION_CHARS = 32_000
         const val MAX_TOOL_ARGUMENTS = 1_100_000
-        const val MAX_TOOL_CALLS = 1
+        const val MAX_TOOL_CALLS = 10
         val ALLOWED_TOOLS = setOf("read_file", "search_files", "list_project_files", "propose_write")
     }
 }

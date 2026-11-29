@@ -1,5 +1,6 @@
 package com.nexadev.studio.ai
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,6 +63,77 @@ class AiProviderClientTest {
             assertEquals("Hello", result.getOrThrow().text)
             assertEquals(listOf("Hel", "lo"), chunks)
             assertTrue(result.getOrThrow().toolCalls.isEmpty())
+        }
+    }
+
+    @Test fun streamsMultipleToolCallsAndEnablesBatchProposals() {
+        ServerSocket(0).use { server ->
+            server.soTimeout = 15_000
+            val requestBody = AtomicReference("")
+            val worker = thread {
+                server.accept().use { socket ->
+                    socket.soTimeout = 15_000
+                    val input = socket.getInputStream()
+                    val headers = ByteArrayOutputStream()
+                    var marker = 0
+                    while (marker < 4) {
+                        val next = input.read()
+                        if (next < 0) error("Incomplete HTTP headers")
+                        headers.write(next)
+                        marker = when {
+                            marker == 0 && next == 13 -> 1
+                            marker == 1 && next == 10 -> 2
+                            marker == 2 && next == 13 -> 3
+                            marker == 3 && next == 10 -> 4
+                            next == 13 -> 1
+                            else -> 0
+                        }
+                    }
+                    val headerText = headers.toString(Charsets.UTF_8.name())
+                    val contentLength = Regex("(?im)^Content-Length:\\s*(\\d+)")
+                        .find(headerText)?.groupValues?.get(1)?.toInt() ?: error("Missing request length")
+                    val request = ByteArray(contentLength)
+                    var offset = 0
+                    while (offset < request.size) {
+                        val count = input.read(request, offset, request.size - offset)
+                        if (count < 0) error("Incomplete request body")
+                        offset += count
+                    }
+                    requestBody.set(request.toString(Charsets.UTF_8))
+                    fun call(index: Int, id: String, path: String, content: String) =
+                        JSONObject().put("index", index).put("id", id).put("type", "function")
+                            .put("function", JSONObject().put("name", "propose_write")
+                                .put("arguments", JSONObject().put("path", path).put("content", content).toString()))
+                    val delta = JSONObject().put("choices", org.json.JSONArray().put(
+                        JSONObject().put("delta", JSONObject().put("tool_calls",
+                            org.json.JSONArray().put(call(0, "call_a", "a.txt", "A"))
+                                .put(call(1, "call_b", "b.txt", "B")))
+                        )
+                    ))
+                    val body = ("data: " + delta.toString() + "\ndata: [DONE]\n").toByteArray(Charsets.UTF_8)
+                    socket.getOutputStream().apply {
+                        write(("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: " +
+                            body.size + "\r\nConnection: close\r\n\r\n").toByteArray())
+                        write(body)
+                        flush()
+                    }
+                }
+            }
+            val result = AiProviderClient(readTimeoutMs = 15_000).completeWithToolsStreaming(
+                "http://127.0.0.1:" + server.localPort + "/v1",
+                "test-key", "test-model",
+                """[{"role":"user","content":"change two files"}]""",
+            ) {}
+            worker.join(15_000)
+            assertTrue("SSE test server did not finish", !worker.isAlive)
+            assertTrue(result.isSuccess)
+            assertTrue(JSONObject(requestBody.get()).getBoolean("parallel_tool_calls"))
+            val calls = result.getOrThrow().toolCalls
+            assertEquals(2, calls.size)
+            assertEquals("call_a", calls[0].id)
+            assertEquals("a.txt", calls[0].arguments.getString("path"))
+            assertEquals("call_b", calls[1].id)
+            assertEquals("b.txt", calls[1].arguments.getString("path"))
         }
     }
 
