@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class AiToolCall(val id: String, val name: String, val arguments: JSONObject)
-data class AiCompletion(val text: String, val toolCalls: List<AiToolCall>)
+data class AiCompletion(val text: String, val toolCalls: List<AiToolCall>, val promptTokens: Int? = null, val completionTokens: Int? = null)
 
 /** Bounded, approval-first coding agent with an in-memory conversation and resumable approvals. */
 class AiCodingAgent(
