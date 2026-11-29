@@ -2,9 +2,9 @@
 
 An opt-in local process manager for development servers launched by an explicit user command.
 
-- Start, inspect status, stop and read logs for a selected port.
+- Start on a selected port or automatically choose the first free common development port; discover candidate ports, inspect status, stop and read logs.
 - Refuses privileged/out-of-range ports and detects an already-listening port.
-- Reports ready only after the requested localhost port accepts a connection.
+- Reports ready only after the requested localhost port accepts a connection; auto-start uses the same readiness and process-identity checks.
 - Uses a dedicated process group when `setsid` is available and stores a `/proc` start-time fingerprint so a stale/reused PID is never signalled as though it were the managed server.
 - Tracks PID, process-group mode, start fingerprint and logs under `~/.nexadev/servers`.
 - Linux smoke tests verify readiness, port collision, process identity metadata and stop behavior.

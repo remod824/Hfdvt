@@ -5,41 +5,171 @@
   "displayName": "NexaDev Preview Server Manager",
   "description": "Start, inspect and stop local development servers in the active workspace.",
   "license": "AGPL-3.0",
-  "engines": { "easyide": "^0.3.0" },
-  "categories": ["Other"],
+  "engines": {
+    "easyide": "^0.3.0"
+  },
+  "categories": [
+    "Other"
+  ],
   "contributes": {
     "commands": [
-      { "command": "nexadev.preview.start", "title": "Start preview server", "category": "NexaDev Preview" },
-      { "command": "nexadev.preview.status", "title": "Preview server status", "category": "NexaDev Preview" },
-      { "command": "nexadev.preview.stop", "title": "Stop preview server", "category": "NexaDev Preview" },
-      { "command": "nexadev.preview.logs", "title": "Show preview server logs", "category": "NexaDev Preview" }
+      {
+        "command": "nexadev.preview.start",
+        "title": "Start preview server",
+        "category": "NexaDev Preview"
+      },
+      {
+        "command": "nexadev.preview.startAuto",
+        "title": "Find a free port and start preview",
+        "category": "NexaDev Preview"
+      },
+      {
+        "command": "nexadev.preview.discover",
+        "title": "Discover local preview ports",
+        "category": "NexaDev Preview"
+      },
+      {
+        "command": "nexadev.preview.status",
+        "title": "Preview server status",
+        "category": "NexaDev Preview"
+      },
+      {
+        "command": "nexadev.preview.stop",
+        "title": "Stop preview server",
+        "category": "NexaDev Preview"
+      },
+      {
+        "command": "nexadev.preview.logs",
+        "title": "Show preview server logs",
+        "category": "NexaDev Preview"
+      }
     ]
   },
   "easyide": {
-    "capabilities": ["sandbox.exec"],
+    "capabilities": [
+      "sandbox.exec"
+    ],
     "actions": {
       "nexadev.preview.start": {
         "type": "sequence",
         "steps": [
-          { "type": "showInputBox", "id": "port", "prompt": "Local port", "value": "5173" },
-          { "type": "showInputBox", "id": "command", "prompt": "Start command (for example: npm run dev -- --host 0.0.0.0)", "value": "npm run dev -- --host 0.0.0.0" },
-          { "type": "sandboxExec", "command": ["sh", "${extensionPath}/bin/server.sh", "start", "${input:port}", "${input:command}"], "cwd": "${workspaceFolder}", "output": "capture", "timeoutSec": 15 }
+          {
+            "type": "showInputBox",
+            "id": "port",
+            "prompt": "Local port",
+            "value": "5173"
+          },
+          {
+            "type": "showInputBox",
+            "id": "command",
+            "prompt": "Start command (for example: npm run dev -- --host 0.0.0.0)",
+            "value": "npm run dev -- --host 0.0.0.0"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/server.sh",
+              "start",
+              "${input:port}",
+              "${input:command}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 15
+          }
         ]
       },
-      "nexadev.preview.status": { "type": "sandboxExec", "command": ["sh", "${extensionPath}/bin/server.sh", "status"], "cwd": "${workspaceFolder}", "output": "capture", "timeoutSec": 15 },
+      "nexadev.preview.status": {
+        "type": "sandboxExec",
+        "command": [
+          "sh",
+          "${extensionPath}/bin/server.sh",
+          "status"
+        ],
+        "cwd": "${workspaceFolder}",
+        "output": "capture",
+        "timeoutSec": 15
+      },
       "nexadev.preview.stop": {
         "type": "sequence",
         "steps": [
-          { "type": "showInputBox", "id": "port", "prompt": "Port to stop", "value": "5173" },
-          { "type": "sandboxExec", "command": ["sh", "${extensionPath}/bin/server.sh", "stop", "${input:port}"], "cwd": "${workspaceFolder}", "output": "capture", "timeoutSec": 15 }
+          {
+            "type": "showInputBox",
+            "id": "port",
+            "prompt": "Port to stop",
+            "value": "5173"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/server.sh",
+              "stop",
+              "${input:port}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 15
+          }
         ]
       },
       "nexadev.preview.logs": {
         "type": "sequence",
         "steps": [
-          { "type": "showInputBox", "id": "port", "prompt": "Port whose logs to show", "value": "5173" },
-          { "type": "sandboxExec", "command": ["sh", "${extensionPath}/bin/server.sh", "logs", "${input:port}"], "cwd": "${workspaceFolder}", "output": "capture", "timeoutSec": 15 }
+          {
+            "type": "showInputBox",
+            "id": "port",
+            "prompt": "Port whose logs to show",
+            "value": "5173"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/server.sh",
+              "logs",
+              "${input:port}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 15
+          }
         ]
+      },
+      "nexadev.preview.startAuto": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "command",
+            "prompt": "Start command (for example: npm run dev -- --host 0.0.0.0)",
+            "value": "npm run dev -- --host 0.0.0.0"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/server.sh",
+              "start-auto",
+              "${input:command}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 15
+          }
+        ]
+      },
+      "nexadev.preview.discover": {
+        "type": "sandboxExec",
+        "command": [
+          "sh",
+          "${extensionPath}/bin/server.sh",
+          "discover"
+        ],
+        "cwd": "${workspaceFolder}",
+        "output": "capture",
+        "timeoutSec": 15
       }
     }
   }

@@ -80,6 +80,7 @@ else
   [ "$code" = 7 ] || { echo "curl exit code was not propagated: $code" >&2; exit 1; }
 fi
 if sh "$PREVIEW" start 80 'echo unsafe' >/dev/null 2>&1; then echo "invalid preview port was accepted" >&2; exit 1; fi
+NEXADEV_PREVIEW_PORTS="18766 18767" sh "$PREVIEW" discover | grep -q "port=18766 state=available"
 export PATH="$REAL_PATH"
 if sh "$PREVIEW" start 18764 'sleep 30' >/dev/null 2>&1; then echo "non-listening process was marked ready" >&2; exit 1; fi
 sh "$PREVIEW" start 18765 'python3 -m http.server 18765 --bind 127.0.0.1' > "$TMP/server-start"
@@ -89,6 +90,10 @@ sh "$PREVIEW" status | grep -q 'state=running'
 curl --fail --silent http://127.0.0.1:18765/ >/dev/null
 if sh "$PREVIEW" start 18765 'python3 -m http.server 18765 --bind 127.0.0.1' >/dev/null 2>&1; then echo "port collision was not detected" >&2; exit 1; fi
 sh "$PREVIEW" stop 18765 >/dev/null
+NEXADEV_PREVIEW_PORTS="18766 18767" sh "$PREVIEW" start-auto 'python3 -m http.server "$NEXADEV_PREVIEW_PORT" --bind 127.0.0.1' > "$TMP/server-auto"
+auto_port=$(sed -n 's/.*verified port \([0-9][0-9]*\).*/\1/p' "$TMP/server-auto")
+case "$auto_port" in 18766|18767) ;; *) echo "auto-start did not select a candidate port" >&2; exit 1 ;; esac
+sh "$PREVIEW" stop "$auto_port" >/dev/null
 [ ! -e "$HOME/.nexadev/servers/18765.start" ]
 i=0
 while curl --fail --silent http://127.0.0.1:18765/ >/dev/null 2>&1 && [ "$i" -lt 8 ]; do sleep 1; i=$((i + 1)); done

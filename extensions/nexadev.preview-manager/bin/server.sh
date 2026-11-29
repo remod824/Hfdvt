@@ -59,6 +59,32 @@ stop_group() {
   fi
 }
 case "$action" in
+  start-auto)
+    command=${2:-}
+    [ -n "$command" ] || { echo "Start command is empty" >&2; exit 2; }
+    candidates=${NEXADEV_PREVIEW_PORTS:-"5173 4173 3000 3001 8080 8000 5000 4200 4321"}
+    selected=
+    for candidate in $candidates; do
+      valid_port "$candidate" || continue
+      if ! port_open "$candidate"; then selected=$candidate; break; fi
+    done
+    [ -n "$selected" ] || { echo "No free port found in the NexaDev preview candidate list." >&2; exit 6; }
+    echo "Selected available preview port $selected."
+    NEXADEV_PREVIEW_PORT="$selected"
+    export NEXADEV_PREVIEW_PORT
+    exec "$0" start "$selected" "$command"
+    ;;
+  discover)
+    candidates=${NEXADEV_PREVIEW_PORTS:-"5173 4173 3000 3001 8080 8000 5000 4200 4321"}
+    for candidate in $candidates; do
+      valid_port "$candidate" || continue
+      if port_open "$candidate"; then
+        printf 'port=%s state=accepting-connections url=http://127.0.0.1:%s\n' "$candidate" "$candidate"
+      else
+        printf 'port=%s state=available\n' "$candidate"
+      fi
+    done
+    ;;
   start)
     command=${3:-}
     valid_port "$port" || { echo "Port must be an integer from 1024 to 65535" >&2; exit 2; }
