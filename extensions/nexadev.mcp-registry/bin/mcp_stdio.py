@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Explicit one-shot MCP stdio client; configured servers are never launched automatically."""
-import json, os, selectors, subprocess, sys, time, tempfile
+import json, os, selectors, signal, subprocess, sys, time, tempfile
 from pathlib import Path
 
 MAX_LINE = 1024 * 1024
@@ -36,7 +36,8 @@ class StdioSession:
         env = {k: v for k, v in os.environ.items()
                if k in {"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TERM"}}
         self.process = subprocess.Popen(argv, cwd=str(cwd), env=env, stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, shell=False, bufsize=0)
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, shell=False, bufsize=0,
+            start_new_session=True)
         self.selector = selectors.DefaultSelector()
         self.selector.register(self.process.stdout, selectors.EVENT_READ)
         os.set_blocking(self.process.stdout.fileno(), False)
@@ -117,14 +118,29 @@ class StdioSession:
         self.selector.close()
         try:
             self.process.stdin.close()
+        except OSError:
+            pass
+        try:
             self.process.wait(timeout=1)
-        except Exception:
-            self.process.terminate()
+        except subprocess.TimeoutExpired:
+            self._terminate_group()
+        if self.process.poll() is None:
+            self._terminate_group()
+
+    def _terminate_group(self):
+        # Configured MCP commands may spawn helpers; stop the whole process group.
+        try:
+            os.killpg(self.process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            self.process.wait(timeout=1)
+        except subprocess.TimeoutExpired:
             try:
-                self.process.wait(timeout=1)
-            except Exception:
-                self.process.kill()
-                self.process.wait()
+                os.killpg(self.process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            self.process.wait()
 
 def with_server(config, name, action):
     session = StdioSession(load_server(config, name), Path.cwd())
