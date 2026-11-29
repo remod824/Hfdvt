@@ -119,7 +119,9 @@ def main(args):
         os.chmod(temp_name, 0o600)
         if target.exists() or target.is_symlink():
             fail("Destination appeared while the archive was being created.")
-        os.replace(temp_name, target)
+        # Exclusive hard-link installation is atomic and never replaces a raced-in target.
+        os.link(temp_name, target)
+        os.unlink(temp_name)
     finally:
         if os.path.exists(temp_name):
             os.unlink(temp_name)
