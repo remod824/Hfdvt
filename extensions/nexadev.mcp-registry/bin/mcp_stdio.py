@@ -5,6 +5,8 @@ from pathlib import Path
 
 MAX_LINE = 1024 * 1024
 MAX_TOOLS = 100
+MAX_SCHEMA_BYTES = 32 * 1024
+MAX_ARGUMENT_BYTES = 64 * 1024
 TIMEOUT = 15
 PROTOCOL = "2025-03-26"
 
@@ -158,17 +160,31 @@ def tools_action(session, info):
         if not isinstance(item, dict):
             continue
         name = item.get("name")
+        schema = item.get("inputSchema", {})
         if not isinstance(name, str) or not name or len(name) > 128 or name in seen:
             fail("MCP server returned an invalid or duplicate tool name")
+        if not isinstance(schema, dict):
+            fail(f"MCP tool {name!r} has a non-object input schema")
+        try:
+            schema_size = len(json.dumps(schema, ensure_ascii=False).encode("utf-8"))
+        except (TypeError, ValueError):
+            fail(f"MCP tool {name!r} has an invalid input schema")
+        if schema_size > MAX_SCHEMA_BYTES:
+            fail(f"MCP tool {name!r} input schema exceeds the size limit")
+        description = item.get("description", "")
+        if not isinstance(description, str):
+            description = ""
         seen.add(name)
-        safe.append({"name": name, "description": str(item.get("description", ""))[:1000],
-                     "inputSchema": item.get("inputSchema", {})})
+        safe.append({"name": name, "description": description[:1000],
+                     "inputSchema": schema})
     print(json.dumps({"server": info.get("serverInfo", {}), "tools": safe},
                      ensure_ascii=False, indent=2))
 
 def call_action(session, info, tool_name, raw_arguments):
     if not tool_name or len(tool_name) > 128:
         fail("Invalid MCP tool name")
+    if len(raw_arguments.encode("utf-8")) > MAX_ARGUMENT_BYTES:
+        fail("MCP tool arguments exceed the 64 KiB limit")
     try:
         arguments = json.loads(raw_arguments)
     except Exception as exc:
@@ -177,6 +193,8 @@ def call_action(session, info, tool_name, raw_arguments):
         fail("Tool arguments must be a JSON object")
     listed = session.request("tools/list", {})
     tools = listed.get("tools", []) if isinstance(listed, dict) else []
+    if not isinstance(tools, list) or len(tools) > MAX_TOOLS:
+        fail("MCP server returned an invalid or oversized tools list")
     if not any(isinstance(item, dict) and item.get("name") == tool_name for item in tools):
         fail("Selected tool is not exposed by this server")
     result = session.request("tools/call", {"name": tool_name, "arguments": arguments})
