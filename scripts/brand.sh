@@ -120,7 +120,7 @@ send_text = send_text.replace('reply=$(sh -c "$AGENT_COMMAND" 2>&1)', 'reply=$(s
 send_text = send_text.replace('reply=$(claude -p "$text" 2>&1)', 'reply=$(claude -p "$text" 2>&1)\n  status=$?')
 send_text = send_text.replace(
     """else
-  reply=$(printf 'AI provider not configured: %s\\n(Install a supported CLI or configure the NexaDev AI command in extension settings.)' "$text")
+  reply=$(printf 'AI provider not configured: %s\n(Install a supported CLI or configure the NexaDev AI command in extension settings.)' "$text")
 fi
 status=$?""",
     """else
@@ -351,8 +351,8 @@ diagnostics = APP / "src/main/java/dev/easyide/app/ui/screens/diagnostics/Diagno
 if not diagnostics.is_file():
     raise SystemExit(f"Missing diagnostics screen: {diagnostics}")
 diagnostics_text = diagnostics.read_text()
-old_export = '    val scope = rememberCoroutineScope()\\n\\n    LaunchedEffect(viewModel)'
-new_export = '    val scope = rememberCoroutineScope()\\n    val exportFileName = stringResource(R.string.diag_export_file_name, LocalDate.now())\\n\\n    LaunchedEffect(viewModel)'
+old_export = '    val scope = rememberCoroutineScope()\n\n    LaunchedEffect(viewModel)'
+new_export = '    val scope = rememberCoroutineScope()\n    val exportFileName = stringResource(R.string.diag_export_file_name, LocalDate.now())\n\n    LaunchedEffect(viewModel)'
 if old_export not in diagnostics_text:
     raise SystemExit("Could not locate diagnostics Compose resource insertion point.")
 diagnostics_text = diagnostics_text.replace(old_export, new_export, 1)
