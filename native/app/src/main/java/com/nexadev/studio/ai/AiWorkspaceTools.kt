@@ -24,6 +24,7 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
     data class SearchMatch(val path: String, val line: Int, val text: String)
 
     data class ProjectFile(val path: String, val sizeBytes: Long, val extension: String)
+    data class ProjectSymbol(val name: String, val kind: String, val path: String, val line: Int)
 
     /** Bounded project inventory for agent orientation; never includes secrets or generated trees. */
     @Synchronized fun listProjectFiles(maxFiles: Int = 300): List<ProjectFile> {
@@ -40,6 +41,36 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
                 val relative = file.relativeTo(root).invariantSeparatorsPath
                 results += ProjectFile(relative, file.length(), file.extension.lowercase())
             }
+        return results
+    }
+
+    /** Bounded on-demand source symbol index for common project languages. */
+    @Synchronized fun searchSymbols(query: String, maxResults: Int = 50): List<ProjectSymbol> {
+        require(query.isNotBlank() && query.length <= 128 && query.none { it.isISOControl() })
+        require(maxResults in 1..MAX_SYMBOL_RESULTS)
+        val results = mutableListOf<ProjectSymbol>()
+        var scannedBytes = 0L
+        for (projectFile in listProjectFiles(300)) {
+            if (results.size >= maxResults || projectFile.extension !in SOURCE_EXTENSIONS ||
+                projectFile.sizeBytes > MAX_SYMBOL_FILE_BYTES ||
+                scannedBytes + projectFile.sizeBytes > MAX_SYMBOL_SCAN_BYTES) continue
+            val file = resolve(projectFile.path)
+            if (!file.isFile || isSensitive(file.name) || file.length() != projectFile.sizeBytes) continue
+            scannedBytes += projectFile.sizeBytes
+            val lines = runCatching { file.readLines(Charsets.UTF_8) }.getOrNull() ?: continue
+            lines.forEachIndexed { index, raw ->
+                if (results.size < maxResults && raw.length <= MAX_SYMBOL_LINE_CHARS) {
+                    val line = raw.trim()
+                    val match = CLASS_SYMBOL.find(line)?.let { "type" to it.groupValues[1] }
+                        ?: FUNCTION_SYMBOL.find(line)?.let { "function" to it.groupValues[1] }
+                        ?: ARROW_FUNCTION_SYMBOL.find(line)?.let { "function" to it.groupValues[1] }
+                        ?: if (projectFile.extension == "go") GO_FUNCTION_SYMBOL.find(line)?.let { "function" to it.groupValues[1] } else null
+                    if (match != null && match.second.contains(query, ignoreCase = true)) {
+                        results += ProjectSymbol(match.second, match.first, projectFile.path, index + 1)
+                    }
+                }
+            }
+        }
         return results
     }
 
@@ -314,6 +345,15 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
 
     private companion object {
         const val MAX_FILE_BYTES = 1024 * 1024
+        const val MAX_SYMBOL_FILE_BYTES = 256 * 1024
+        const val MAX_SYMBOL_SCAN_BYTES = 8L * 1024 * 1024
+        const val MAX_SYMBOL_LINE_CHARS = 2048
+        const val MAX_SYMBOL_RESULTS = 200
+        val SOURCE_EXTENSIONS = setOf("kt", "java", "js", "jsx", "ts", "tsx", "py", "go", "rs", "swift", "cs", "c", "h", "cpp", "hpp")
+        val CLASS_SYMBOL = Regex("^(?:(?:public|private|internal|protected|abstract|sealed|data|open|final|export|default|static)\\s+)*(?:class|interface|object|struct|enum(?:\\s+class)?|type)\\s+([A-Za-z_$][A-Za-z0-9_$]*)")
+        val FUNCTION_SYMBOL = Regex("^(?:(?:public|private|internal|protected|override|open|inline|suspend|async|export|static|final)\\s+)*(?:fun|function|def|fn)\\s+([A-Za-z_$][A-Za-z0-9_$]*)")
+        val ARROW_FUNCTION_SYMBOL = Regex("^(?:export\\s+)?(?:const|let|var)\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*=\\s*(?:async\\s*)?(?:function\\b|\\([^)]*\\)\\s*=>)")
+        val GO_FUNCTION_SYMBOL = Regex("^func\\s+(?:\\([^)]*\\)\\s*)?([A-Za-z_][A-Za-z0-9_]*)")
         const val MAX_SCANNED_FILES = 5000
         const val MAX_TOTAL_SCAN_BYTES = 32L * 1024 * 1024
         const val MAX_PENDING_CHANGES = 10

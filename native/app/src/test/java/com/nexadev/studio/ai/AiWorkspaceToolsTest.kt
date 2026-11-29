@@ -201,5 +201,25 @@ class AiWorkspaceToolsTest {
         }
     }
 
+    @Test fun boundedSymbolSearchFindsDeclarationsWithoutReadingSecrets() {
+        val root = Files.createTempDirectory("nexadev-symbols").toFile()
+        try {
+            root.resolve("src").mkdirs()
+            root.resolve("src/Users.kt").writeText("data class UserRepository\nfun loadUser() = Unit\n")
+            root.resolve("src/client.ts").writeText("export function createClient() {}\nconst useUser = () => Unit\n")
+            root.resolve("src/readme.txt").writeText("class UserInDocumentation")
+            root.resolve(".env").writeText("class UserSecret\n")
+            val tools = AiWorkspaceTools(root)
+            val symbols = tools.searchSymbols("user")
+            assertEquals(3, symbols.size)
+            assertTrue(symbols.any { it.name == "UserRepository" && it.path == "src/Users.kt" && it.line == 1 })
+            assertTrue(symbols.any { it.name == "loadUser" && it.kind == "function" })
+            assertTrue(symbols.any { it.name == "useUser" && it.path == "src/client.ts" })
+            assertTrue(tools.searchSymbols("client", 1).size <= 1)
+            assertThrows(IllegalArgumentException::class.java) { tools.searchSymbols("") }
+            assertThrows(IllegalArgumentException::class.java) { tools.searchSymbols("x", 201) }
+        } finally { root.deleteRecursively() }
+    }
+
 
 }

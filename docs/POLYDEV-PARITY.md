@@ -51,7 +51,8 @@ automated tests, and device-level verification exist.
 - [x] Native workspace-scoped file search/read and bounded text-file proposals; symlink/path traversal checks and size limits
 - [x] Staged file-write review UI with explicit apply/reject and conflict detection
 - [x] Fixed, project-detected test tasks with confirmation, bounded output and a two-minute timeout; PRoot is not a security boundary
-- [ ] Project indexing and patch/move tools
+- [x] Bounded on-demand source symbol search across common languages, using secret-aware inventory and file/result/byte limits.
+- [ ] Persistent full-project index and AI patch/move tools.
 - [x] Persistent per-project AI file checkpoints: before-content snapshots and content-hash guarded undo survive app restarts.
 - [x] Multi-file write proposals are staged as one review batch with independent per-file apply/reject controls (automated workspace staging test added; full Android device verification remains open)
 - [x] Multi-file approval UI: batched proposals are reviewed and accepted/rejected per file before the agent resumes.
