@@ -94,12 +94,12 @@ automated tests, and device-level verification exist.
 - [ ] Android Keystore-backed provider credentials; current CLI auth state remains in the Linux home directory
 - [ ] Live deployment tests, project linking, secret handling and preview/production environment verification
 - [x] Export sanitized deployment logs with bounded retention, known-token/authorization redaction and workspace-relative export.
-- [ ] Export static build artifacts.
+- [x] Export static build artifacts as workspace-bounded, secret-filtered ZIPs with size/file limits and symlink/traversal/overwrite rejection (automated smoke tests).
 - [ ] Android APK/AAB export guidance or build pipeline with signing kept user-controlled
 
 ### 7. Extensibility and quality
 - [x] Project MCP server configuration registry with validation and explicit add/remove controls
-- [x] One-shot stdio MCP transport with JSON-RPC initialization, tool discovery and an exact per-call confirmation; commands run without a shell and are started only by explicit user action.
+- [x] One-shot stdio MCP transport with JSON-RPC initialization, bounded tool discovery, supported JSON Schema input validation, explicit per-tool grants and per-call confirmation; server process groups are terminated after each one-shot session (automated descendant-cleanup and schema-validation smoke tests).
 - [x] Per-tool MCP allowlist grants/revocation in `.mcp.json`, plus a separate exact confirmation for every tool call.
 - [ ] Persistent MCP sessions, AI-agent integration, OAuth/secret storage and device-level validation
 - [x] Project-level AGENTS.md and Claude Code Skill starter with reviewable safety instructions

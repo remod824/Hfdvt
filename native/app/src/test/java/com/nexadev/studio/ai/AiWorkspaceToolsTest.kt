@@ -97,16 +97,25 @@ class AiWorkspaceToolsTest {
             root.resolve(".aws/credentials").writeText("private")
             root.resolve("service-token.txt").writeText("private")
             root.resolve("oauth-credential.json").writeText("private")
+            root.resolve("secrets").mkdirs()
+            root.resolve("secrets/config.json").writeText("nested secret")
+            root.resolve("config/credentials").mkdirs()
+            root.resolve("config/credentials/provider.json").writeText("nested credential")
+            root.resolve("keys").mkdirs()
+            root.resolve("keys/config.txt").writeText("private key material")
             val tools = AiWorkspaceTools(root)
             for (path in listOf(".ssh/config", ".aws/credentials")) {
                 assertThrows(IllegalArgumentException::class.java) { tools.readFile(path) }
                 assertThrows(IllegalArgumentException::class.java) { tools.proposeWrite(path, "changed") }
             }
-            for (path in listOf("service-token.txt", "oauth-credential.json")) {
+            for (path in listOf("service-token.txt", "oauth-credential.json", "secrets/config.json", "config/credentials/provider.json", "keys/config.txt")) {
                 assertThrows(IllegalArgumentException::class.java) { tools.readFile(path) }
                 assertThrows(IllegalArgumentException::class.java) { tools.proposeWrite(path, "changed") }
             }
             assertTrue(tools.searchFiles("private").isEmpty())
+            assertTrue(tools.searchFiles("nested").isEmpty())
+            assertTrue(tools.listProjectFiles(100).none { it.path.startsWith("secrets/") || it.path.contains("credentials/") || it.path.startsWith("keys/") })
+            assertTrue(tools.searchSymbols("config").isEmpty())
         } finally { root.deleteRecursively() }
     }
 

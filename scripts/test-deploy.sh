@@ -6,6 +6,12 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 sh -n "$DEPLOY"
 mkdir -p "$TMP/workspace/dist" "$TMP/fakebin"
+printf '<html>ok</html>' > "$TMP/workspace/dist/index.html"
+printf 'console.log("ok")' > "$TMP/workspace/dist/app.js"
+printf 'TOKEN=must-not-export' > "$TMP/workspace/dist/.env"
+printf 'private' > "$TMP/workspace/dist/signing-key.pem"
+mkdir -p "$TMP/workspace/dist/node_modules"
+printf 'excluded' > "$TMP/workspace/dist/node_modules/package.js"
 cat > "$TMP/fakebin/npx" <<'SH'
 #!/bin/sh
 printf '%s\n' "$*" >> "$DEPLOY_LOG"
@@ -65,3 +71,28 @@ python3 "$ROOT/extensions/nexadev.deploy/bin/deploy_runner.py" list | grep -q 'd
 python3 "$ROOT/extensions/nexadev.deploy/bin/deploy_runner.py" export-last exported-deploy.log
 grep -q '\[REDACTED\]' exported-deploy.log
 echo "Deployment confirmation, token argv protection, redacted log retention/export and workspace-boundary tests passed."
+
+# Static artifact export: deterministic contents, secret filtering and workspace boundaries.
+python3 "$ROOT/extensions/nexadev.deploy/bin/static_export.py" dist static-artifact.zip > "$TMP/static-export"
+grep -q 'Exported 2 static build file(s)' "$TMP/static-export"
+python3 - "$TMP/workspace/static-artifact.zip" <<'PYARTIFACT'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    names = sorted(archive.namelist())
+    assert names == ["app.js", "index.html"], names
+    assert archive.read("index.html") == b"<html>ok</html>"
+PYARTIFACT
+if python3 "$ROOT/extensions/nexadev.deploy/bin/static_export.py" ../outside static-out.zip >/dev/null 2>&1; then
+  echo "static artifact export accepted a source traversal" >&2; exit 1
+fi
+if python3 "$ROOT/extensions/nexadev.deploy/bin/static_export.py" dist ../outside.zip >/dev/null 2>&1; then
+  echo "static artifact export accepted a destination traversal" >&2; exit 1
+fi
+if python3 "$ROOT/extensions/nexadev.deploy/bin/static_export.py" dist static-artifact.zip >/dev/null 2>&1; then
+  echo "static artifact export overwrote an existing archive" >&2; exit 1
+fi
+mkdir -p dist/linked
+ln -s "$TMP" dist/linked/outside
+if python3 "$ROOT/extensions/nexadev.deploy/bin/static_export.py" dist symlink-artifact.zip >/dev/null 2>&1; then
+  echo "static artifact export accepted a symlink" >&2; exit 1
+fi

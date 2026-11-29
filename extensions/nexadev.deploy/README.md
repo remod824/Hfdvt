@@ -24,3 +24,10 @@ Every action asks for an exact confirmation phrase before invoking a deployment 
 ## Authentication safety
 
 Deploy commands require `VERCEL_TOKEN` or both `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the host-provided protected environment. They do not invoke interactive login or rely on credentials saved by a CLI in the Linux home directory. The current mobile extension host does not yet expose an Android Keystore-backed provider-secret settings screen; until that is implemented, do not place tokens in project files, command arguments, or shell history. Live deployment remains unverified.
+
+## Static build artifact export
+
+- Use **Export Static Build Artifact** to package an existing workspace-relative build directory (for example, `dist`) into a ZIP in the workspace.
+- The exporter refuses path traversal, symlinked paths/files, overwrites and output paths outside the workspace.
+- It excludes common credential files and secret-like filenames, plus VCS and dependency directories. It enforces 25 MiB per file, 100 MiB total uncompressed data, 10,000 files and 20,000 filesystem entries.
+- This is a local archive operation; it does not upload or deploy the artifact.

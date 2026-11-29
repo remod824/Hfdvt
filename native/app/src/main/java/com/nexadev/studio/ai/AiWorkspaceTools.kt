@@ -34,7 +34,7 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
             directory == root || (!directory.isHidden && directory.name !in IGNORED_DIRS)
         }.take(MAX_SCANNED_FILES).filter { it.isFile && !it.isHidden && !Files.isSymbolicLink(it.toPath()) &&
                 it.canonicalFile.path.startsWith(root.path + File.separator) &&
-                !isSensitive(it.name) && it.length() <= MAX_FILE_BYTES }
+                !isSensitivePath(it) && it.length() <= MAX_FILE_BYTES }
             .sortedBy { it.relativeTo(root).invariantSeparatorsPath.lowercase() }
             .take(maxFiles)
             .forEach { file ->
@@ -55,7 +55,7 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
                 projectFile.sizeBytes > MAX_SYMBOL_FILE_BYTES ||
                 scannedBytes + projectFile.sizeBytes > MAX_SYMBOL_SCAN_BYTES) continue
             val file = resolve(projectFile.path)
-            if (!file.isFile || isSensitive(file.name) || file.length() != projectFile.sizeBytes) continue
+            if (!file.isFile || isSensitivePath(file) || file.length() != projectFile.sizeBytes) continue
             scannedBytes += projectFile.sizeBytes
             val lines = runCatching { file.readLines(Charsets.UTF_8) }.getOrNull() ?: continue
             lines.forEachIndexed { index, raw ->
@@ -112,7 +112,7 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
             directory == root || (!directory.isHidden && directory.name !in IGNORED_DIRS)
         }.take(MAX_SCANNED_FILES).filter { it.isFile && !it.isHidden && !Files.isSymbolicLink(it.toPath()) &&
                 it.canonicalFile.path.startsWith(root.path + File.separator) &&
-                !isSensitive(it.name) && it.length() <= MAX_FILE_BYTES }
+                !isSensitivePath(it) && it.length() <= MAX_FILE_BYTES }
             .forEach { file ->
                 if (results.size >= maxMatches || scannedFiles >= MAX_SCANNED_FILES ||
                     scannedBytes + file.length() > MAX_TOTAL_SCAN_BYTES) return@forEach
@@ -279,7 +279,7 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
         require(!normalized.startsWith('/') && !Regex("^[A-Za-z]:").containsMatchIn(normalized))
         val segments = normalized.split('/')
         require(segments.none { it == ".." || it.isBlank() })
-        require(segments.none { it.lowercase() in BLOCKED_DIRS }) {
+        require(segments.none { it.lowercase() in BLOCKED_DIRS || it.lowercase() in SENSITIVE_DIRS || isSensitive(it) }) {
             "Private or generated directories are not available to AI tools"
         }
         val candidate = File(root, normalized)
@@ -293,6 +293,9 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
         require(candidate != root)
         return canonical
     }
+
+    private fun isSensitivePath(file: File): Boolean =
+        file.relativeTo(root).invariantSeparatorsPath.split('/').any { isSensitive(it) }
 
     private fun isSensitive(name: String): Boolean {
         val lower = name.lowercase()
@@ -344,6 +347,7 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private companion object {
+        val SENSITIVE_DIRS = setOf("keys", "certs", "certificates", "private")
         const val MAX_FILE_BYTES = 1024 * 1024
         const val MAX_SYMBOL_FILE_BYTES = 256 * 1024
         const val MAX_SYMBOL_SCAN_BYTES = 8L * 1024 * 1024
