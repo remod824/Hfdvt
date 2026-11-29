@@ -127,26 +127,6 @@ class AiWorkspaceToolsTest {
         } finally { root.deleteRecursively() }
     }
 
-    @Test fun multipleFileChangesCanBeReviewedIndependently() {
-        val root = Files.createTempDirectory("nexadev-workspace").toFile()
-        try {
-            val first = root.resolve("src/First.kt").apply { parentFile.mkdirs(); writeText("old first") }
-            val second = root.resolve("src/Second.kt").apply { writeText("old second") }
-            val tools = AiWorkspaceTools(root)
-            val firstProposal = tools.proposeWrite("src/First.kt", "new first")
-            val secondProposal = tools.proposeWrite("src/Second.kt", "new second")
-
-            val applied = tools.approve(firstProposal.id)
-            tools.discard(secondProposal.id)
-
-            assertEquals("new first", first.readText())
-            assertEquals("old second", second.readText())
-            tools.undo(applied)
-            assertEquals("old first", first.readText())
-            assertEquals("old second", second.readText())
-        } finally { root.deleteRecursively() }
-    }
-
     @Test fun projectInventoryIsBoundedAndExcludesSecretsAndGeneratedDirectories() {
         val root = Files.createTempDirectory("nexadev-workspace").toFile()
         try {

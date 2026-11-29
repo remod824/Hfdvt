@@ -248,7 +248,7 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                 if (tasks.isNotEmpty()) {
                     Text("Тесты проекта", style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        tasks.forEach { task -> OutlinedButton(enabled = !busy && proposals.isEmpty(), onClick = { pendingTest = task }) { Text(task.label) } }
+                        tasks.forEach { task -> OutlinedButton(enabled = !busy && proposal == null, onClick = { pendingTest = task }) { Text(task.label) } }
                     }
                 }
                 if (testExit != null) {
