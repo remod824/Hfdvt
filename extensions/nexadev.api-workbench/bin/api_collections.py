@@ -71,26 +71,51 @@ def read_all():
     return result
 
 
-def write_all(items):
+def write_all(items, names):
     if ROOT.parent.is_symlink() or ROOT.is_symlink():
         fail("Refusing to use a symlinked API collection directory.")
-    ROOT.mkdir(parents=True, exist_ok=True)
-    if ROOT.parent.is_symlink() or ROOT.is_symlink():
+    ROOT.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(ROOT.parent, 0o700)
+    ROOT.mkdir(mode=0o700, exist_ok=True)
+    if ROOT.parent.is_symlink() or ROOT.is_symlink() or not ROOT.is_dir():
         fail("Collection directory cannot be a symlink.")
-    for name, item in items.items():
-        target = ROOT / f"{name}.json"
-        fd, tmp_name = tempfile.mkstemp(prefix=".request-", dir=ROOT)
-        try:
+    os.chmod(ROOT, 0o700)
+    stage = Path(tempfile.mkdtemp(prefix=".import-", dir=ROOT))
+    installed = []
+    if len(set(names)) != len(names) or len(names) > MAX_ITEMS:
+        fail("Collection write contains duplicate or excessive request names.")
+    try:
+        for name in names:
+            if name not in items or not NAME.fullmatch(name):
+                fail("Invalid request name in collection write.")
+            target = ROOT / f"{name}.json"
+            if target.exists() or target.is_symlink():
+                fail(f"Refusing to overwrite existing request '{name}'.")
+            staged = stage / f"{name}.json"
+            fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as out:
-                json.dump(item, out, ensure_ascii=False, indent=2)
-                out.write("\n")
+                json.dump(items[name], out, ensure_ascii=False, indent=2)
+                out.write("\\n")
                 out.flush()
                 os.fsync(out.fileno())
-            os.chmod(tmp_name, 0o600)
-            os.replace(tmp_name, target)
-        finally:
-            if os.path.exists(tmp_name):
-                os.unlink(tmp_name)
+        for name in names:
+            target = ROOT / f"{name}.json"
+            if target.exists() or target.is_symlink():
+                fail(f"Request '{name}' appeared while the collection was being saved.")
+            os.link(stage / f"{name}.json", target)
+            installed.append(target)
+            (stage / f"{name}.json").unlink()
+    except BaseException:
+        for target in installed:
+            try:
+                target.unlink()
+            except OSError:
+                pass
+        raise
+    finally:
+        for child in stage.iterdir():
+            child.unlink()
+        stage.rmdir()
 
 
 def main(args):
@@ -108,7 +133,7 @@ def main(args):
             fail("Expected status must be 0 or a number from 100 to 599.")
         item = validate({"name": name, "method": method.upper(), "url": url, "expectedStatus": expected, "expectedContains": contains})
         items[name] = item
-        write_all(items)
+        write_all(items, [name])
         print(f"Saved request '{name}'. Header, query and body values are intentionally entered only when running.")
     elif action == "list" and not rest:
         if not items:
@@ -189,7 +214,7 @@ def main(args):
         if len(set(names)) != len(names) or any(x in items for x in names):
             fail("Import contains duplicate or existing request names; no data was changed.")
         items.update({x["name"]: x for x in imported})
-        write_all(items)
+        write_all(items, names)
         print(f"Imported {len(imported)} request(s).")
     else:
         fail("Usage: api_collections.py save NAME METHOD URL EXPECTED_STATUS EXPECTED_TEXT | list | delete NAME 'DELETE API REQUEST' | run NAME HEADERS QUERY BODY | export FILE | import FILE")

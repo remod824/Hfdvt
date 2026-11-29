@@ -127,6 +127,36 @@ if HOME="$TMP/other-home" sh "$COLLECTIONS" import "$TMP/collection.json" >/dev/
   echo "duplicate collection import was accepted" >&2
   exit 1
 fi
+
+# Inject a second-file commit failure and verify the collection import rolls back completely.
+python3 - "$ROOT/extensions/nexadev.api-workbench/bin/api_collections.py" "$TMP/transaction-home" <<'PYTRANSACTION'
+import importlib.util, pathlib, sys
+spec = importlib.util.spec_from_file_location("api_collections", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+module.ROOT = pathlib.Path(sys.argv[2]) / ".nexadev" / "api-collections"
+items = {
+    "first": {"name":"first","method":"GET","url":"https://example.com/1","expectedStatus":200,"expectedContains":""},
+    "second": {"name":"second","method":"GET","url":"https://example.com/2","expectedStatus":200,"expectedContains":""},
+}
+original = module.os.link
+calls = 0
+def fail_second(source, target):
+    global calls
+    calls += 1
+    if calls == 2:
+        raise OSError("injected commit failure")
+    return original(source, target)
+module.os.link = fail_second
+try:
+    module.write_all(items, list(items))
+except OSError:
+    pass
+else:
+    raise SystemExit("injected collection commit failure was not raised")
+if list(module.ROOT.glob("*.json")):
+    raise SystemExit("partial API collection import was not rolled back")
+PYTRANSACTION
 if sh "$COLLECTIONS" delete health WRONG >/dev/null 2>&1; then
   echo "collection delete accepted missing confirmation" >&2
   exit 1

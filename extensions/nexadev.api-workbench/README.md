@@ -12,5 +12,5 @@ An opt-in HTTP client that runs inside the active project environment.
 - Request history is local to the Linux environment, not encrypted or synced. Do not treat PRoot as a security boundary.
 - Requires curl with `--url-query` support (Ubuntu 24.04 provides it) and outbound network access.
 - Saved request collections support JSON import/export and repeatable status/body assertions. Headers, query values and request bodies are entered at run time and are never saved in collection files.
-- Collection import rejects duplicate names, unsupported formats and oversized files; stored definitions use mode 0600. Collections are local to the Linux home directory, not encrypted or synced.
+- Collection import rejects duplicate names, unsupported formats and oversized files, stages every new file before committing, and rolls back if any file cannot be installed; stored definitions use mode 0600 in a mode-0700 directory. Collections are local to the Linux home directory, not encrypted or synced.
 - Not implemented yet: encrypted environment profiles and real-device validation.
