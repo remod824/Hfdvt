@@ -58,6 +58,16 @@ if sh "$SKILLS" rollback project review-pr "$version2" WRONG >/dev/null 2>&1; th
 fi
 sh "$SKILLS" rollback project review-pr "$version2" "RESTORE SKILL VERSION" > "$TMP/rollback"
 ! grep -q 'Temporary content' .claude/skills/review-pr/SKILL.md
+
+# A malformed/corrupted snapshot must not damage the active Skill.
+cp .claude/skills/review-pr/SKILL.md "$TMP/working-skill.md"
+bad_version="20260101T010101Z-aaaaaaaaaaaa"
+printf '%s\n' 'not valid front matter' > ".claude/skills/review-pr/.versions/$bad_version.md"
+if sh "$SKILLS" rollback project review-pr "$bad_version" "RESTORE SKILL VERSION" >/dev/null 2>&1; then
+  echo "corrupt Skill snapshot was restored" >&2
+  exit 1
+fi
+cmp "$TMP/working-skill.md" .claude/skills/review-pr/SKILL.md
 python3 - "$TMP/evil.zip" <<'PY'
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "w") as z:
