@@ -11,6 +11,22 @@ class AiProviderClient(
     private val connectTimeoutMs: Int = 15_000,
     private val readTimeoutMs: Int = 60_000,
 ) {
+    @Volatile private var activeConnection: HttpURLConnection? = null
+
+    /** Interrupts the currently active provider request, if any. */
+    fun cancelCurrentRequest() {
+        activeConnection?.disconnect()
+    }
+
+    private fun track(connection: HttpURLConnection) {
+        synchronized(this) { activeConnection = connection }
+    }
+
+    private fun untrack(connection: HttpURLConnection) {
+        synchronized(this) {
+            if (activeConnection === connection) activeConnection = null
+        }
+    }
     fun discoverModels(baseUrl: String, apiKey: String): Result<List<String>> = runCatching {
         val root = AiProviderVault.normalizeBaseUrl(baseUrl) ?: error("Invalid provider URL")
         val response = request("$root/models", apiKey, "GET")
@@ -113,6 +129,7 @@ class AiProviderClient(
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Authorization", "Bearer $apiKey")
         }
+        track(connection)
         val output = StringBuilder()
         data class PartialCall(var id: String = "", var name: String = "", val args: StringBuilder = StringBuilder())
         val partialCalls = sortedMapOf<Int, PartialCall>()
@@ -150,7 +167,10 @@ class AiProviderClient(
                     }
                 }
             }
-        } finally { connection.disconnect() }
+        } finally {
+            connection.disconnect()
+            untrack(connection)
+        }
         require(partialCalls.size <= MAX_TOOL_CALLS)
         val calls = partialCalls.values.map { item ->
             require(item.id.isNotBlank() && item.id.length <= 128 && item.id.none { it.isISOControl() })
@@ -183,6 +203,7 @@ class AiProviderClient(
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
             }
         }
+        track(connection)
         return try {
             if (body != null) {
                 val requestBytes = body.toByteArray(Charsets.UTF_8)
@@ -205,6 +226,7 @@ class AiProviderClient(
             output.toString(Charsets.UTF_8.name())
         } finally {
             connection.disconnect()
+            untrack(connection)
         }
     }
 
