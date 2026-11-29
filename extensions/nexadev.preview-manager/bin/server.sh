@@ -159,6 +159,27 @@ case "$action" in
     done
     [ "$found" = 1 ] || echo "No managed preview servers."
     ;;
+  stop-all)
+    confirm=${2:-}
+    [ "$confirm" = "STOP ALL PREVIEWS" ] || { echo "Type STOP ALL PREVIEWS to stop every managed preview process." >&2; exit 3; }
+    stopped=0
+    for pidfile in "$base"/*.pid; do
+      [ -f "$pidfile" ] || continue
+      p=$(basename "$pidfile" .pid)
+      pid=$(cat "$pidfile" 2>/dev/null || true)
+      group=$(cat "$base/$p.group" 2>/dev/null || echo 0)
+      valid=1
+      valid_port "$p" || valid=0
+      case "$pid" in ''|*[!0-9]*) valid=0 ;; esac
+      case "$group" in 0|1) ;; *) valid=0 ;; esac
+      if [ "$valid" = 1 ] && is_managed "$pid" "$p"; then
+        stop_group "$pid" "$group"
+        stopped=$((stopped + 1))
+      fi
+      rm -f "$pidfile" "$base/$p.group" "$base/$p.start"
+    done
+    echo "Stopped $stopped verified managed preview server(s)."
+    ;;
   stop)
     valid_port "$port" || { echo "Invalid port" >&2; exit 2; }
     pidfile="$base/$port.pid"
@@ -177,5 +198,5 @@ case "$action" in
     [ -f "$logfile" ] || { echo "No log for port $port"; exit 1; }
     tail -n 120 "$logfile"
     ;;
-  *) echo "Usage: server.sh start PORT COMMAND | status | stop PORT | logs PORT" >&2; exit 2 ;;
+  *) echo "Usage: server.sh start PORT COMMAND | start-auto COMMAND | discover | status | stop PORT | stop-all CONFIRM | logs PORT" >&2; exit 2 ;;
 esac

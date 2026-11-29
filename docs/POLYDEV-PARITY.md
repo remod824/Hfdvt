@@ -39,7 +39,7 @@ automated tests, and device-level verification exist.
 - [x] Initial MCP configuration registry: project-local `.mcp.json` list/add/validate/remove, JSON-array argument validation, atomic writes, 0600 permissions and explicit removal confirmation. This manages config only; it is not an MCP client/runtime.
 - [ ] Framework install/build/launch/reopen smoke tests on arm64 Android; error recovery and offline handling
 - [x] Embedded localhost-only WebView preview with manual reload, external top-level navigation blocked, file/content access disabled and cleartext HTTP allowed only for localhost.
-- [x] Preview manager: common local development-port discovery and automatic free-port startup, localhost readiness checks, viewport controls and JavaScript warning/error console.
+- [x] Preview manager: common local development-port discovery and automatic free-port startup, localhost readiness checks, manual stop-all for identity-verified managed servers, viewport controls and JavaScript warning/error console.
 - [ ] Framework-specific hot reload controls, Android lifecycle cleanup and device tests.
 - [x] Isolated smoke tests for all eight template launchers and safe AI-config scaffold creation (mocked package managers; not real dependency installs)
 - [ ] Template smoke tests: real dependency install, build, launch and reopen on arm64 Android

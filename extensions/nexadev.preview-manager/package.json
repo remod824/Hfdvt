@@ -42,6 +42,11 @@
         "command": "nexadev.preview.logs",
         "title": "Show preview server logs",
         "category": "NexaDev Preview"
+      },
+      {
+        "command": "nexadev.preview.stopAll",
+        "title": "Stop All Managed Preview Servers",
+        "category": "NexaDev Preview"
       }
     ]
   },
@@ -170,6 +175,28 @@
         "cwd": "${workspaceFolder}",
         "output": "capture",
         "timeoutSec": 15
+      },
+      "nexadev.preview.stopAll": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "confirm",
+            "prompt": "Type STOP ALL PREVIEWS to stop all verified NexaDev-managed local servers"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/server.sh",
+              "stop-all",
+              "${input:confirm}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 45
+          }
+        ]
       }
     }
   }

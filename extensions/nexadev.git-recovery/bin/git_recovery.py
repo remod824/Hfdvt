@@ -29,7 +29,7 @@ def context():
     return root, git_dir
 
 def safe_path(root, raw):
-    if not raw or "\x00" in raw:
+    if not raw or any(ord(char) < 32 or ord(char) == 127 for char in raw):
         fail("Invalid project-relative path")
     candidate = Path(raw)
     if candidate.is_absolute() or any(part in ("", ".", "..") for part in candidate.parts):
@@ -64,8 +64,14 @@ def backup(root, git_dir, path):
     if not stages:
         fail("This path has no unresolved Git index stages")
     key = hashlib.sha256(path.encode("utf-8")).hexdigest()
-    directory = git_dir / "nexadev-conflict-backups" / key
-    directory.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    backup_root = git_dir / "nexadev-conflict-backups"
+    if backup_root.is_symlink():
+        fail("Conflict backup root cannot be a symbolic link")
+    backup_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(backup_root, 0o700)
+    directory = backup_root / key
+    if directory.is_symlink():
+        fail("Conflict backup directory cannot be a symbolic link")
     os.chmod(directory.parent, 0o700)
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(directory, 0o700)
@@ -77,6 +83,8 @@ def backup(root, git_dir, path):
         data = git(root, "cat-file", "blob", oid).stdout
         if len(data) > 16 * 1024 * 1024:
             fail("Conflict stage exceeds the 16 MiB backup limit")
+        if bytes([0]) in data:
+            fail("Binary conflict stages are not supported")
         target = directory / f"{label}.bin"
         fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
         with os.fdopen(fd, "wb") as stream:
@@ -93,6 +101,8 @@ def load_backup(git_dir, path, version):
         fail("Version must be base, ours or theirs")
     key = hashlib.sha256(path.encode("utf-8")).hexdigest()
     directory = git_dir / "nexadev-conflict-backups" / key
+    if directory.parent.is_symlink() or directory.is_symlink():
+        fail("Conflict backup path contains an unexpected symlink")
     try:
         manifest_file = directory / "manifest.json"
         data_file = directory / f"{version}.bin"
@@ -104,6 +114,8 @@ def load_backup(git_dir, path, version):
         if manifest.get("version") != 1 or manifest.get("path") != path or version not in manifest.get("stages", {}):
             fail("Requested conflict backup version is unavailable")
         meta = manifest["stages"][version]
+        if meta.get("mode") not in ("100644", "100755"):
+            fail("Conflict backup has an unsupported file mode")
         data = (directory / f"{version}.bin").read_bytes()
         if len(data) != meta["bytes"] or len(data) > 16 * 1024 * 1024:
             fail("Conflict backup failed its integrity check")
@@ -134,6 +146,8 @@ def check(root, path):
     if not target.is_file() or target.is_symlink():
         fail("Resolved file is missing or is not a regular file")
     data = target.read_bytes()
+    if bytes([0]) in data:
+        fail("Binary files cannot be checked as text conflict resolutions")
     if re.search(rb"(?m)^(<<<<<<<|=======|>>>>>>>)", data):
         fail("Conflict markers remain in the working file")
     diff = git(root, "diff", "--check", "HEAD", "--", path, check=False)
@@ -177,8 +191,10 @@ def main():
         manifest_path = git_dir / "nexadev-conflict-backups" / key / "manifest.json"
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            if manifest.get("path") != path or not manifest.get("stages"):
+            if manifest.get("path") != path or not isinstance(manifest.get("stages"), dict) or not manifest["stages"]:
                 fail("Create a conflict backup before staging the resolution")
+            first_version = next(iter(manifest["stages"]))
+            load_backup(git_dir, path, first_version)
         except OSError as exc:
             fail(f"Create a conflict backup before staging the resolution: {exc}")
         check(root, path)

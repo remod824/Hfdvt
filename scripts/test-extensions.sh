@@ -152,5 +152,20 @@ fi
 test ! -e "$TMP/linked-home/outside/api-collections"
 test ! -e "$TMP/linked-home/outside/api-history.tsv"
 test ! -e "$TMP/linked-home/outside/servers"
+sh "$PREVIEW" start 18768 'python3 -m http.server 18768 --bind 127.0.0.1' > "$TMP/server-18768"
+sh "$PREVIEW" start 18769 'python3 -m http.server 18769 --bind 127.0.0.1' > "$TMP/server-18769"
+if sh "$PREVIEW" stop-all WRONG >/dev/null 2>&1; then
+  echo "stop-all accepted missing confirmation" >&2
+  exit 1
+fi
+curl --fail --silent http://127.0.0.1:18768/ >/dev/null
+curl --fail --silent http://127.0.0.1:18769/ >/dev/null
+sh "$PREVIEW" stop-all "STOP ALL PREVIEWS" | grep -q 'Stopped 2 verified'
+i=0
+while { curl --fail --silent http://127.0.0.1:18768/ >/dev/null 2>&1 || curl --fail --silent http://127.0.0.1:18769/ >/dev/null 2>&1; } && [ "$i" -lt 8 ]; do sleep 1; i=$((i + 1)); done
+if curl --fail --silent http://127.0.0.1:18768/ >/dev/null 2>&1 || curl --fail --silent http://127.0.0.1:18769/ >/dev/null 2>&1; then
+  echo "stop-all left a managed preview server responding" >&2
+  exit 1
+fi
 bash "$ROOT/scripts/test-git-recovery.sh"
 echo "API request/history/collections/query, preview-manager and Git recovery smoke tests passed."
