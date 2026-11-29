@@ -49,7 +49,10 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
     DisposableEffect(client) {
         onDispose { client.cancelCurrentRequest() }
     }
-    val workspace = remember(projectRoot, context) { AiWorkspaceTools(projectRoot, File(context.noBackupFilesDir, "nexadev-ai-checkpoints")) }
+    val workspace = remember(projectRoot, context) {
+        AiWorkspaceTools(projectRoot, File(context.noBackupFilesDir, "nexadev-ai-checkpoints"),
+            File(context.noBackupFilesDir, "nexadev-ai-index"))
+    }
     val historyStore = remember(projectRoot, context) { AiConversationStore(File(context.noBackupFilesDir, "nexadev-ai-history"), projectRoot) }
     val agent = remember(projectRoot, vault, historyStore) { AiCodingAgent(vault, client, workspace, historyStore) }
     val runner = remember(projectRoot, environmentId, linux) { AiCommandRunner(linux, environmentId, projectRoot) }
@@ -211,6 +214,15 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                     }
                 }
             }
+            KitButton("Обновить индекс проекта", style = KitButtonStyle.Secondary,
+                enabled = !busy, onClick = {
+                    busy = true
+                    scope.launch {
+                        val count = withContext(Dispatchers.IO) { workspace.refreshProjectIndex() }
+                        status = "Индекс проекта обновлён: $count файлов"
+                        busy = false
+                    }
+                })
             Row(horizontalArrangement = Arrangement.spacedBy(Kit.space.s), modifier = Modifier.fillMaxWidth()) {
                 KitButton("Восстановить историю", style = KitButtonStyle.Secondary,
                     enabled = !busy && proposals.isEmpty() && providerId.isNotBlank() && model.isNotBlank(),

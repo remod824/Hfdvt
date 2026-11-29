@@ -286,4 +286,41 @@ data: [DONE]
         } finally { root.deleteRecursively() }
     }
 
+    @Test fun providerErrorMessagesNeverEchoApiCredentials() {
+        ServerSocket(0).use { server ->
+            server.soTimeout = 10_000
+            val worker = thread {
+                server.accept().use { socket ->
+                    socket.soTimeout = 10_000
+                    var marker = 0
+                    while (marker < 4) {
+                        val next = socket.getInputStream().read()
+                        if (next < 0) error("Incomplete HTTP request")
+                        marker = when {
+                            marker == 0 && next == 13 -> 1
+                            marker == 1 && next == 10 -> 2
+                            marker == 2 && next == 13 -> 3
+                            marker == 3 && next == 10 -> 4
+                            next == 13 -> 1
+                            else -> 0
+                        }
+                    }
+                    val body = """{"error":"api-secret must not be echoed"}""".toByteArray(Charsets.UTF_8)
+                    socket.getOutputStream().apply {
+                        write(("HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n").toByteArray())
+                        write(body)
+                        flush()
+                    }
+                }
+            }
+            val result = AiProviderClient().discoverModels(
+                "http://127.0.0.1:${server.localPort}/v1", "api-secret",
+            )
+            worker.join(10_000)
+            assertTrue("Error test server did not finish", !worker.isAlive)
+            assertTrue(result.isFailure)
+            assertTrue(!result.exceptionOrNull()?.message.orEmpty().contains("api-secret"))
+        }
+    }
+
 }

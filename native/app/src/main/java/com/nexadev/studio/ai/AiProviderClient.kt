@@ -94,6 +94,10 @@ class AiProviderClient(
                 JSONObject().put("path", stringSchema("Project-relative file path"))
                     .put("find", stringSchema("Exact text to replace; include context so it occurs once"))
                     .put("replace", stringSchema("Replacement text")), listOf("path", "find", "replace")))
+            .put(tool("propose_move", "Stage a workspace-local UTF-8 text file move. The user must approve it.",
+                JSONObject().put("source_path", stringSchema("Existing project-relative source path"))
+                    .put("destination_path", stringSchema("New project-relative destination path")),
+                listOf("source_path", "destination_path")))
         val body = JSONObject().put("model", model).put("messages", messages)
             .put("tools", tools).put("tool_choice", "auto")
             .put("parallel_tool_calls", true)
@@ -133,6 +137,7 @@ class AiProviderClient(
             .put(tool("search_symbols", "Find source declarations in the active project using a bounded on-demand symbol scan.", JSONObject().put("query", stringSchema("Substring to match in symbol names")).put("max_results", JSONObject().put("type", "integer").put("minimum", 1).put("maximum", 200)), listOf("query")))
             .put(tool("propose_write", "Prepare a file change for user approval.", JSONObject().put("path", stringSchema("Project-relative target path")).put("content", stringSchema("Complete proposed UTF-8 file content")), listOf("path", "content")))
             .put(tool("propose_patch", "Prepare a unique exact-text patch for user approval.", JSONObject().put("path", stringSchema("Project-relative file path")).put("find", stringSchema("Exact text to replace; include context so it occurs once")).put("replace", stringSchema("Replacement text")), listOf("path", "find", "replace")))
+            .put(tool("propose_move", "Stage a workspace-local UTF-8 text file move for user approval.", JSONObject().put("source_path", stringSchema("Existing project-relative source path")).put("destination_path", stringSchema("New project-relative destination path")), listOf("source_path", "destination_path")))
         val body = JSONObject().put("model", model).put("messages", messages).put("tools", tools)
             .put("tool_choice", "auto").put("parallel_tool_calls", true).put("stream", true)
         val root = AiProviderVault.normalizeBaseUrl(baseUrl) ?: error("Invalid provider URL")
@@ -257,6 +262,6 @@ class AiProviderClient(
         const val MAX_COMPLETION_CHARS = 32_000
         const val MAX_TOOL_ARGUMENTS = 1_100_000
         const val MAX_TOOL_CALLS = 10
-        val ALLOWED_TOOLS = setOf("read_file", "search_files", "list_project_files", "search_symbols", "propose_write", "propose_patch")
+        val ALLOWED_TOOLS = setOf("read_file", "search_files", "list_project_files", "search_symbols", "propose_write", "propose_patch", "propose_move")
     }
 }

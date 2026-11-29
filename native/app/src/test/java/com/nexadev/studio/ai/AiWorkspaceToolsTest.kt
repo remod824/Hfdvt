@@ -122,18 +122,44 @@ class AiWorkspaceToolsTest {
     @Test fun exactPatchIsStagedAndRejectsAmbiguousMatches() {
         val root = Files.createTempDirectory("nexadev-workspace-patch").toFile()
         try {
-            val file = root.resolve("src/main.kt").apply { parentFile.mkdirs(); writeText("fun old() = 1\\nfun keep() = 2\\n") }
+            val file = root.resolve("src/main.kt").apply { parentFile.mkdirs(); writeText("fun old() = 1\nfun keep() = 2\n") }
             val tools = AiWorkspaceTools(root)
             val proposal = tools.proposePatch("src/main.kt", "fun old() = 1", "fun fresh() = 3")
-            assertEquals("fun old() = 1\\nfun keep() = 2\\n", file.readText())
+            assertEquals("fun old() = 1\nfun keep() = 2\n", file.readText())
             assertTrue(proposal.diff.contains("-fun old() = 1"))
+            assertTrue(proposal.diff.contains("@@ -"))
+            assertTrue(proposal.diff.contains("fun keep() = 2"))
             tools.approve(proposal.id)
-            assertEquals("fun fresh() = 3\\nfun keep() = 2\\n", file.readText())
+            assertEquals("fun fresh() = 3\nfun keep() = 2\n", file.readText())
             assertThrows(IllegalArgumentException::class.java) {
                 tools.proposePatch("src/main.kt", "fun", "changed")
             }
-            assertEquals("fun fresh() = 3\\nfun keep() = 2\\n", file.readText())
+            assertEquals("fun fresh() = 3\nfun keep() = 2\n", file.readText())
         } finally { root.deleteRecursively() }
+    }
+
+    @Test fun moveRequiresApprovalAndUndoRestoresSourceAfterRestart() {
+        val root = Files.createTempDirectory("nexadev-workspace-move").toFile()
+        val storage = Files.createTempDirectory("nexadev-move-checkpoints").toFile()
+        try {
+            val source = root.resolve("src/Old.kt").apply { parentFile.mkdirs(); writeText("class Old") }
+            val destination = root.resolve("lib/New.kt")
+            val first = AiWorkspaceTools(root, storage)
+            val proposal = first.proposeMove("src/Old.kt", "lib/New.kt")
+            assertTrue(source.exists())
+            assertFalse(destination.exists())
+            val id = first.approve(proposal.id)
+            assertFalse(source.exists())
+            assertEquals("class Old", destination.readText())
+            val reopened = AiWorkspaceTools(root, storage)
+            assertEquals(listOf(id), reopened.undoIds())
+            reopened.undo(id)
+            assertEquals("class Old", source.readText())
+            assertFalse(destination.exists())
+        } finally {
+            root.deleteRecursively()
+            storage.deleteRecursively()
+        }
     }
 
     @Test fun failedApprovalKeepsProposalAvailableForSafeRetry() {
@@ -224,6 +250,29 @@ class AiWorkspaceToolsTest {
         } finally {
             root.deleteRecursively()
             privateStore.deleteRecursively()
+        }
+    }
+
+    @Test fun projectIndexPersistsAndDropsChangedOrSensitiveFiles() {
+        val root = Files.createTempDirectory("nexadev-workspace-index").toFile()
+        val storage = Files.createTempDirectory("nexadev-index-storage").toFile()
+        try {
+            root.resolve("src").mkdirs()
+            root.resolve("src/Main.kt").writeText("class Main")
+            root.resolve("service-token.txt").writeText("must not index")
+            val first = AiWorkspaceTools(root, indexStorage = storage)
+            assertEquals(1, first.listProjectFiles(100).size)
+            assertEquals(1, first.refreshProjectIndex())
+            val indexFile = storage.listFiles()!!.single()
+            assertTrue(indexFile.isFile)
+            val reopened = AiWorkspaceTools(root, indexStorage = storage)
+            assertEquals(listOf("src/Main.kt"), reopened.listProjectFiles(100).map { it.path })
+            root.resolve("src/Main.kt").writeText("class Changed")
+            reopened.refreshProjectIndex()
+            assertEquals(1, reopened.searchFiles("Changed").size)
+        } finally {
+            root.deleteRecursively()
+            storage.deleteRecursively()
         }
     }
 

@@ -8,9 +8,12 @@ import java.util.UUID
 import org.json.JSONObject
 
 /** Workspace-scoped file tools. Writes are staged and require an explicit approval call. */
-class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
+class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null, indexStorage: File? = null) {
     private val root = workspace.canonicalFile
-    private val checkpointDirectory = checkpointStorage?.let { File(it, sha256(root.path.toByteArray(Charsets.UTF_8))) }
+    private val projectKey = sha256(root.path.toByteArray(Charsets.UTF_8))
+    private val checkpointDirectory = checkpointStorage?.let { File(it, projectKey) }
+    private val indexFile = indexStorage?.let { File(it, "$projectKey.json") }
+    private var projectIndex = emptyList<ProjectFile>()
     private val staged = linkedMapOf<String, Change>()
     private val undo = linkedMapOf<String, AppliedChange>()
 
@@ -23,25 +26,81 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
 
     data class SearchMatch(val path: String, val line: Int, val text: String)
 
-    data class ProjectFile(val path: String, val sizeBytes: Long, val extension: String)
+    data class ProjectFile(val path: String, val sizeBytes: Long, val extension: String, val lastModified: Long = 0L)
     data class ProjectSymbol(val name: String, val kind: String, val path: String, val line: Int)
 
-    /** Bounded project inventory for agent orientation; never includes secrets or generated trees. */
-    @Synchronized fun listProjectFiles(maxFiles: Int = 300): List<ProjectFile> {
-        require(maxFiles in 1..1000)
+    /** Persist and refresh a bounded full-project file index in app-private storage. */
+    @Synchronized fun refreshProjectIndex(): Int {
         val results = mutableListOf<ProjectFile>()
+        var indexedBytes = 0L
         root.walkTopDown().onEnter { directory ->
             directory == root || (!directory.isHidden && directory.name !in IGNORED_DIRS)
-        }.take(MAX_SCANNED_FILES).filter { it.isFile && !it.isHidden && !Files.isSymbolicLink(it.toPath()) &&
-                it.canonicalFile.path.startsWith(root.path + File.separator) &&
-                !isSensitivePath(it) && it.length() <= MAX_FILE_BYTES }
-            .sortedBy { it.relativeTo(root).invariantSeparatorsPath.lowercase() }
-            .take(maxFiles)
-            .forEach { file ->
-                val relative = file.relativeTo(root).invariantSeparatorsPath
-                results += ProjectFile(relative, file.length(), file.extension.lowercase())
+        }.take(MAX_SCANNED_FILES).forEach { file ->
+            if (!file.isFile || file.isHidden || Files.isSymbolicLink(file.toPath()) ||
+                !file.canonicalFile.path.startsWith(root.path + File.separator) ||
+                isSensitivePath(file) || file.length() > MAX_FILE_BYTES ||
+                indexedBytes + file.length() > MAX_TOTAL_INDEX_BYTES) return@forEach
+            indexedBytes += file.length()
+            results += ProjectFile(file.relativeTo(root).invariantSeparatorsPath, file.length(),
+                file.extension.lowercase(), file.lastModified())
+        }
+        projectIndex = results.sortedBy { it.path.lowercase() }
+        persistProjectIndex()
+        return projectIndex.size
+    }
+
+    /** Bounded project inventory for agent orientation, served from the persistent index. */
+    @Synchronized fun listProjectFiles(maxFiles: Int = 300): List<ProjectFile> {
+        require(maxFiles in 1..1000)
+        runCatching { refreshProjectIndex() }
+        return projectIndex.take(maxFiles)
+    }
+
+    private fun loadProjectIndex() {
+        val file = indexFile ?: return
+        if (Files.isSymbolicLink(file.toPath()) || !file.isFile || file.length() !in 1..MAX_INDEX_FILE_BYTES.toLong()) return
+        projectIndex = runCatching {
+            val rootJson = JSONObject(file.readText(Charsets.UTF_8))
+            require(rootJson.optInt("version") == INDEX_VERSION && rootJson.optString("project") == root.path)
+            val entries = rootJson.getJSONArray("files")
+            require(entries.length() <= MAX_SCANNED_FILES)
+            buildList {
+                for (i in 0 until entries.length()) {
+                    val item = entries.getJSONObject(i)
+                    val path = item.getString("path")
+                    val candidate = resolve(path)
+                    val size = item.getLong("size")
+                    val modified = item.getLong("modified")
+                    if (candidate.isFile && candidate.length() == size && candidate.lastModified() == modified &&
+                        !isSensitivePath(candidate)) {
+                        add(ProjectFile(path, size, candidate.extension.lowercase(), modified))
+                    }
+                }
             }
-        return results
+        }.getOrDefault(emptyList())
+    }
+
+    private fun persistProjectIndex() {
+        val file = indexFile ?: return
+        val directory = file.parentFile ?: return
+        require(!Files.isSymbolicLink(directory.toPath()) && !Files.isSymbolicLink(file.toPath())) {
+            "Project index storage cannot be a symbolic link"
+        }
+        directory.mkdirs()
+        require(directory.isDirectory)
+        val payload = JSONObject().put("version", INDEX_VERSION).put("project", root.path)
+            .put("files", org.json.JSONArray().also { array ->
+                projectIndex.forEach { entry ->
+                    array.put(JSONObject().put("path", entry.path).put("size", entry.sizeBytes)
+                        .put("modified", entry.lastModified))
+                }
+            }).toString()
+        require(payload.toByteArray(Charsets.UTF_8).size <= MAX_INDEX_FILE_BYTES)
+        atomicWrite(file, payload.toByteArray(Charsets.UTF_8))
+        file.setReadable(false, false)
+        file.setWritable(false, false)
+        file.setReadable(true, true)
+        file.setWritable(true, true)
     }
 
     /** Bounded on-demand source symbol index for common project languages. */
@@ -79,6 +138,9 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
         val before: ByteArray?,
         val after: ByteArray,
         val beforeHash: String?,
+        val moveSource: File? = null,
+        val moveSourceBefore: ByteArray? = null,
+        val moveSourceHash: String? = null,
     )
 
     private data class AppliedChange(
@@ -87,11 +149,15 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
         val before: ByteArray?,
         val afterHash: String,
         val createdAt: Long,
+        val movedFrom: File? = null,
+        val movedBefore: ByteArray? = null,
     )
 
     init {
         require(root.isDirectory) { "Workspace must be an existing directory" }
         checkpointDirectory?.let(::loadCheckpoints)
+        loadProjectIndex()
+        if (projectIndex.isEmpty()) refreshProjectIndex()
     }
 
     @Synchronized fun readFile(path: String): String {
@@ -106,25 +172,19 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
         require(query.isNotBlank() && query.length <= 256 && query.none { it.isISOControl() })
         require(maxMatches in 1..500)
         val results = mutableListOf<SearchMatch>()
-        var scannedFiles = 0
         var scannedBytes = 0L
-        root.walkTopDown().onEnter { directory ->
-            directory == root || (!directory.isHidden && directory.name !in IGNORED_DIRS)
-        }.take(MAX_SCANNED_FILES).filter { it.isFile && !it.isHidden && !Files.isSymbolicLink(it.toPath()) &&
-                it.canonicalFile.path.startsWith(root.path + File.separator) &&
-                !isSensitivePath(it) && it.length() <= MAX_FILE_BYTES }
-            .forEach { file ->
-                if (results.size >= maxMatches || scannedFiles >= MAX_SCANNED_FILES ||
-                    scannedBytes + file.length() > MAX_TOTAL_SCAN_BYTES) return@forEach
-                scannedFiles++
-                scannedBytes += file.length()
-                val relative = file.relativeTo(root).invariantSeparatorsPath
-                runCatching { file.readLines(Charsets.UTF_8) }.getOrNull()?.forEachIndexed { index, line ->
-                    if (results.size < maxMatches && line.contains(query, ignoreCase = true)) {
-                        results += SearchMatch(relative, index + 1, line.take(MAX_LINE_CHARS))
-                    }
+        for (entry in listProjectFiles(MAX_SCANNED_FILES)) {
+            if (results.size >= maxMatches || scannedBytes + entry.sizeBytes > MAX_TOTAL_SCAN_BYTES) break
+            val file = runCatching { resolve(entry.path) }.getOrNull() ?: continue
+            if (!file.isFile || file.length() != entry.sizeBytes || file.lastModified() != entry.lastModified ||
+                isSensitivePath(file) || Files.isSymbolicLink(file.toPath())) continue
+            scannedBytes += entry.sizeBytes
+            runCatching { file.readLines(Charsets.UTF_8) }.getOrNull()?.forEachIndexed { index, line ->
+                if (results.size < maxMatches && line.contains(query, ignoreCase = true)) {
+                    results += SearchMatch(entry.path, index + 1, line.take(MAX_LINE_CHARS))
                 }
             }
+        }
         return results
     }
 
@@ -154,7 +214,28 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
             "Patch target text is ambiguous; include more surrounding context"
         }
         val updated = original.replaceRange(start, start + find.length, replacement)
+        require(updated != original) { "Patch does not change the file" }
         return proposeWrite(path, updated)
+    }
+
+    /** Stage a workspace-local text-file move. The source is deleted only after approval. */
+    @Synchronized fun proposeMove(sourcePath: String, destinationPath: String): ProposedChange {
+        require(staged.size < MAX_PENDING_CHANGES) { "Too many pending file changes; approve or discard one first" }
+        val source = resolve(sourcePath)
+        val destination = resolve(destinationPath)
+        require(source != destination) { "Source and destination are identical" }
+        require(source.isFile && !isSensitive(source.name) && source.length() <= MAX_FILE_BYTES) {
+            "Move source is not an eligible regular file"
+        }
+        require(!destination.exists()) { "Move destination already exists" }
+        val bytes = source.readBytes()
+        val content = bytes.toString(Charsets.UTF_8)
+        require(content.toByteArray(Charsets.UTF_8).contentEquals(bytes)) { "Only UTF-8 text files can be moved by the AI agent" }
+        val id = UUID.randomUUID().toString()
+        staged[id] = Change(destination, null, bytes, null, source, bytes, sha256(bytes))
+        val preview = "--- $sourcePath\\n+++ $destinationPath\\n" +
+            content.lines().take(80).joinToString("\\n").take(MAX_DIFF_CHARS)
+        return ProposedChange(id, "$sourcePath → $destinationPath", true, preview)
     }
 
     /** Applies only the exact staged bytes, and only if the source has not changed since review. */
@@ -165,6 +246,14 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
             change.file.readBytes()
         } else null
         require(current?.let(::sha256) == change.beforeHash) { "File changed after review; create a new proposal" }
+        change.moveSource?.let { source ->
+            require(source.isFile && !Files.isSymbolicLink(source.toPath()) &&
+                source.length() <= MAX_FILE_BYTES &&
+                sha256(source.readBytes()) == change.moveSourceHash) {
+                "Move source changed after review; create a new proposal"
+            }
+            requireNoSymlinkAncestors(source.parentFile ?: error("Invalid move source parent"))
+        }
         val parent = change.file.parentFile ?: error("Invalid target parent")
         parent.mkdirs()
         val canonicalParent = parent.canonicalFile
@@ -177,11 +266,17 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
         val applied = AppliedChange(
             change.file, change.file.relativeTo(root).invariantSeparatorsPath,
             change.before, sha256(change.after), System.currentTimeMillis(),
+            change.moveSource, change.moveSourceBefore,
         )
         saveCheckpoint(appliedId, applied)
         try {
             atomicWrite(change.file, change.after)
+            change.moveSource?.let { source ->
+                require(source.delete()) { "Could not remove move source after writing destination" }
+            }
+            runCatching { refreshProjectIndex() }
         } catch (failure: Exception) {
+            if (change.before == null) change.file.delete()
             removeCheckpoint(appliedId)
             throw failure
         }
@@ -200,13 +295,27 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
             sha256(change.file.readBytes()) == change.afterHash) {
             "File changed after apply; refusing to overwrite newer work"
         }
-        if (change.before == null) {
+        if (change.movedFrom != null) {
+            require(change.movedBefore != null && !change.movedFrom.exists()) {
+                "Move source path is occupied; refusing to overwrite newer work"
+            }
+            val sourceParent = change.movedFrom.parentFile ?: error("Invalid move source parent")
+            sourceParent.mkdirs()
+            require(isInside(sourceParent.canonicalFile))
+            requireNoSymlinkAncestors(sourceParent)
+            atomicWrite(change.movedFrom, change.movedBefore)
+            if (!change.file.delete()) {
+                change.movedFrom.delete()
+                error("Could not remove moved destination during undo")
+            }
+        } else if (change.before == null) {
             require(change.file.delete()) { "Could not remove created file" }
         } else {
             atomicWrite(change.file, change.before)
         }
         undo.remove(appliedChangeId)
         removeCheckpoint(appliedChangeId)
+        runCatching { refreshProjectIndex() }
     }
 
     @Synchronized fun undoIds(): List<String> = undo.keys.toList()
@@ -236,9 +345,13 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
                 .put("beforeHash", change.before?.let(::sha256) ?: JSONObject.NULL)
                 .put("afterHash", change.afterHash)
                 .put("createdAt", change.createdAt)
+                .put("movedFrom", change.movedFrom?.relativeTo(root)?.invariantSeparatorsPath ?: JSONObject.NULL)
+                .put("movedBeforeHash", change.movedBefore?.let(::sha256) ?: JSONObject.NULL)
+            change.movedBefore?.let { atomicWrite(File(directory, "$id.source"), it) }
             atomicWrite(File(directory, "$id.json"), metadata.toString().toByteArray(Charsets.UTF_8))
         } catch (failure: Exception) {
             beforeFile.delete()
+            File(directory, "$id.source").delete()
             throw failure
         }
     }
@@ -267,7 +380,17 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
                 } else null
                 val afterHash = metadata.getString("afterHash")
                 require(HASH.matches(afterHash))
-                undo[id] = AppliedChange(file, path, before, afterHash, metadata.optLong("createdAt"))
+                val movedFromPath = metadata.optString("movedFrom").takeIf { it.isNotBlank() && it != "null" }
+                val movedFrom = movedFromPath?.let(::resolve)
+                val movedBefore = if (movedFrom != null) {
+                    val saved = File(directory, "$id.source")
+                    require(!Files.isSymbolicLink(saved.toPath()) && saved.isFile && saved.length() <= MAX_FILE_BYTES)
+                    saved.readBytes().also { bytes ->
+                        require(sha256(bytes) == metadata.getString("movedBeforeHash"))
+                    }
+                } else null
+                undo[id] = AppliedChange(file, path, before, afterHash, metadata.optLong("createdAt"),
+                    movedFrom, movedBefore)
             }
         }
         trimUndo()
@@ -277,6 +400,7 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
         val directory = checkpointDirectory ?: return
         File(directory, "$id.json").delete()
         File(directory, "$id.before").delete()
+        File(directory, "$id.source").delete()
     }
 
     private fun trimUndo() {
@@ -351,9 +475,26 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
     private fun createDiff(before: String, after: String): String {
         val oldLines = before.lines()
         val newLines = after.lines()
+        var prefix = 0
+        while (prefix < oldLines.size && prefix < newLines.size && oldLines[prefix] == newLines[prefix]) prefix++
+        var suffix = 0
+        while (suffix < oldLines.size - prefix && suffix < newLines.size - prefix &&
+            oldLines[oldLines.lastIndex - suffix] == newLines[newLines.lastIndex - suffix]) suffix++
+
+        val context = 3
+        val oldStart = (prefix - context).coerceAtLeast(0)
+        val newStart = oldStart
+        val oldChangedEnd = oldLines.size - suffix
+        val newChangedEnd = newLines.size - suffix
+        val oldEnd = (oldChangedEnd + context).coerceAtMost(oldLines.size)
+        val newEnd = (newChangedEnd + context).coerceAtMost(newLines.size)
         val output = StringBuilder("--- before\n+++ proposed\n")
-        oldLines.forEach { output.append("-").append(it).append('\n') }
-        newLines.forEach { output.append("+").append(it).append('\n') }
+        output.append("@@ -").append(oldStart + 1).append(",").append(oldEnd - oldStart)
+            .append(" +").append(newStart + 1).append(",").append(newEnd - newStart).append(" @@\n")
+        for (i in oldStart until prefix) output.append(" ").append(oldLines[i]).append('\n')
+        for (i in prefix until oldChangedEnd) output.append("-").append(oldLines[i]).append('\n')
+        for (i in prefix until newChangedEnd) output.append("+").append(newLines[i]).append('\n')
+        for (i in newChangedEnd until newEnd) output.append(" ").append(newLines[i]).append('\n')
         return output.toString().take(MAX_DIFF_CHARS)
     }
 
@@ -373,6 +514,9 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
         val FUNCTION_SYMBOL = Regex("^(?:(?:public|private|internal|protected|override|open|inline|suspend|async|export|static|final)\\s+)*(?:fun|function|def|fn)\\s+([A-Za-z_$][A-Za-z0-9_$]*)")
         val ARROW_FUNCTION_SYMBOL = Regex("^(?:export\\s+)?(?:const|let|var)\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*=\\s*(?:async\\s*)?(?:function\\b|\\([^)]*\\)\\s*=>)")
         val GO_FUNCTION_SYMBOL = Regex("^func\\s+(?:\\([^)]*\\)\\s*)?([A-Za-z_][A-Za-z0-9_]*)")
+        const val INDEX_VERSION = 1
+        const val MAX_INDEX_FILE_BYTES = 2 * 1024 * 1024
+        const val MAX_TOTAL_INDEX_BYTES = 32L * 1024 * 1024
         const val MAX_SCANNED_FILES = 5000
         const val MAX_TOTAL_SCAN_BYTES = 32L * 1024 * 1024
         const val MAX_PENDING_CHANGES = 10

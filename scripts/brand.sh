@@ -345,5 +345,17 @@ if json_test_dependency not in app_build_text:
     app_build_text = app_build_text.replace(marker, marker + "\n" + json_test_dependency, 1)
     app_build.write_text(app_build_text)
 
+# Fix the pinned upstream Compose lint issue in its golden test fixture.
+golden_test = APP / "src/test/java/dev/easyide/app/ui/screens/workspace/golden/WorkspaceGoldenTest.kt"
+if golden_test.is_file():
+    golden_text = golden_test.read_text()
+    golden_text = golden_text.replace("focus = FocusRequester(),", "focus = remember { FocusRequester() },", 1)
+    if "import androidx.compose.runtime.remember" not in golden_text:
+        needle = "import androidx.compose.ui.focus.FocusRequester"
+        if needle not in golden_text:
+            raise SystemExit("Could not locate FocusRequester import in workspace golden test.")
+        golden_text = golden_text.replace(needle, "import androidx.compose.runtime.remember\n" + needle, 1)
+    golden_test.write_text(golden_text)
+
 print("NexaDev branding, integrated AI chat, project templates and acceptance tests applied.")
 PY
