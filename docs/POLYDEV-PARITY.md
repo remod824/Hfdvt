@@ -21,6 +21,7 @@ automated tests, and device-level verification exist.
 ## NexaDev parity work
 
 ### Current implementation status (2026-11-29)
+- [x] CI unit tests and extension smoke tests passed on the current implementation; Android Lint exposed one upstream Compose resource-access error, now patched in the reproducible build recipe and awaiting a clean rerun.
 - [x] NexaDev app ID, display name and adaptive launcher branding are applied by the reproducible build script.
 - [x] Native NexaDev AI panel is wired into the active workspace with Android Keystore-backed provider profiles, OpenAI-compatible model discovery, streaming chat, workspace-scoped file search/read, staged write approval/rejection, hash-guarded apply/undo and confirmed bounded test tasks. Provider credentials and device behavior still need real-device verification.
 - [x] NexaDev Templates opt-in sample extension is packaged under `assets/extension-samples` with launchers for HTML/CSS/JS, React/Vite, Vue/Vite, Svelte/Vite, Next.js, Express, NestJS and Go. CI checks the manifest, shell syntax and isolated launcher behavior with mocked package managers; real dependency installation, build/reopen smoke tests and device verification remain open.
@@ -52,7 +53,7 @@ automated tests, and device-level verification exist.
 - [x] Staged file-write review UI with explicit apply/reject and conflict detection
 - [x] Fixed, project-detected test tasks with confirmation, bounded output and a two-minute timeout; PRoot is not a security boundary
 - [x] Bounded on-demand source symbol search across common languages, using secret-aware inventory and file/result/byte limits.
-- [ ] Persistent full-project index and AI patch/move tools.
+- [x] Persistent per-project file inventory index and approval-first AI patch/move tools; inventory is metadata-based with bounded on-demand content/symbol search, not a fully materialized text index.
 - [x] Persistent per-project AI file checkpoints: before-content snapshots and content-hash guarded undo survive app restarts.
 - [x] Multi-file write proposals are staged as one review batch with independent per-file apply/reject controls (automated workspace staging test added; full Android device verification remains open)
 - [x] Multi-file approval UI: batched proposals are reviewed and accepted/rejected per file before the agent resumes.
@@ -64,7 +65,7 @@ automated tests, and device-level verification exist.
 - [x] Provider-reported prompt/completion token usage is displayed when available.
 - [ ] Cost estimates and on-device verification.
 - [x] Bounded per-project AI conversation history persists privately without API credentials; explicit restore/clear controls and isolation/size/role tests.
-- [ ] Regression tests for path traversal, secrets in logs and failed partial edits
+- [x] Regression tests for path traversal/symlink escape, API credentials in provider errors/history, and failed approvals preserving proposals for safe retry.
 
 ### 3. Web preview and dev-server manager
 - [x] Initial start/stop/status/log process manager with PID and log tracking
