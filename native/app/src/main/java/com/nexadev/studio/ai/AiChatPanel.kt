@@ -54,6 +54,7 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
     var prompt by remember { mutableStateOf("") }
     var streamingText by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var aiRequestRunning by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var proposal by remember { mutableStateOf<AiWorkspaceTools.ProposedChange?>(null) }
     var undoAvailable by remember { mutableStateOf(agent.hasUndo()) }
@@ -82,12 +83,18 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = {
+        client.cancelCurrentRequest()
+        onDismiss()
+    }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxWidth(0.96f), shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("NexaDev AI", style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = onDismiss) { Text("Закрыть") }
+                    TextButton(onClick = {
+                        client.cancelCurrentRequest()
+                        onDismiss()
+                    }) { Text("Закрыть") }
                 }
                 Text("Провайдеры и модели", style = MaterialTheme.typography.titleMedium)
                 if (profiles.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -149,33 +156,39 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                 }
                 OutlinedTextField(prompt, { prompt = it }, label = { Text("Задача для AI") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 Button(enabled = !busy && proposal == null && providerId.isNotBlank() && model.isNotBlank() && prompt.isNotBlank(), onClick = {
-                    val text = prompt.trim(); prompt = ""; messages += "Вы" to text; streamingText = ""; busy = true
+                    val text = prompt.trim(); prompt = ""; messages += "Вы" to text; streamingText = ""; busy = true; aiRequestRunning = true
                     scope.launch {
                         val result = withContext(Dispatchers.IO) {
                             agent.runTurnStreaming(providerId, model, text) { chunk -> scope.launch { streamingText += chunk } }
                         }
-                        handle(result); busy = false
+                        handle(result); busy = false; aiRequestRunning = false
                     }
                 }, modifier = Modifier.fillMaxWidth()) { Text("Отправить") }
+                if (aiRequestRunning) {
+                    OutlinedButton(onClick = {
+                        client.cancelCurrentRequest()
+                        status = "Отправка запроса остановлена"
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Отменить запрос") }
+                }
 
                 proposal?.let { change ->
                     Text("Изменение ожидает подтверждения: ${change.path}", style = MaterialTheme.typography.titleSmall)
                     Text(change.diff, modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(enabled = !busy, onClick = {
-                            busy = true
+                            busy = true; aiRequestRunning = true
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) { agent.approveAndContinue(change.id) { chunk -> scope.launch { streamingText += chunk } } }
                                 proposal = if (agent.hasPendingProposal(change.id)) change else null
                                 undoAvailable = agent.hasUndo()
-                                handle(result); busy = false
+                                handle(result); busy = false; aiRequestRunning = false
                             }
                         }) { Text("Применить") }
                         OutlinedButton(enabled = !busy, onClick = {
-                            busy = true
+                            busy = true; aiRequestRunning = true
                             scope.launch {
                                 val result = withContext(Dispatchers.IO) { agent.rejectAndContinue(change.id) { chunk -> scope.launch { streamingText += chunk } } }
-                                proposal = null; handle(result); busy = false
+                                proposal = null; handle(result); busy = false; aiRequestRunning = false
                             }
                         }) { Text("Отклонить") }
                     }
