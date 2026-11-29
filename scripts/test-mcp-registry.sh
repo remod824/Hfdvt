@@ -57,7 +57,7 @@ for line in sys.stdin:
             "import time,pathlib; time.sleep(2); pathlib.Path('mcp-child-marker').write_text('orphan')"])
         result={"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"fake-test","version":"1"}}
     elif method=="tools/list":
-        result={"tools":[{"name":"echo","description":"Returns supplied text","inputSchema":{"type":"object"}}]}
+        result={"tools":[{"name":"echo","description":"Returns supplied text","inputSchema":{"type":"object","properties":{"text":{"type":"string","minLength":3,"maxLength":40}},"required":["text"],"additionalProperties":False}}]}
     elif method=="tools/call":
         result={"content":[{"type":"text","text":msg["params"]["arguments"].get("text","")}]}
     elif method=="notifications/initialized":
@@ -84,6 +84,26 @@ if sh "$MCP" call fake echo '{"text":"nope"}' WRONG >/dev/null 2>&1; then
   echo "MCP tool call accepted missing per-call confirmation" >&2
   exit 1
 fi
+if sh "$MCP" call fake echo '{}' "CALL MCP TOOL" > "$TMP/schema-missing" 2>&1; then
+  echo "MCP tool call accepted missing required input" >&2
+  exit 1
+fi
+grep -q 'required property is missing' "$TMP/schema-missing"
+if sh "$MCP" call fake echo '{"text":4}' "CALL MCP TOOL" > "$TMP/schema-type" 2>&1; then
+  echo "MCP tool call accepted wrong input type" >&2
+  exit 1
+fi
+grep -q 'expected string' "$TMP/schema-type"
+if sh "$MCP" call fake echo '{"text":"x"}' "CALL MCP TOOL" > "$TMP/schema-min" 2>&1; then
+  echo "MCP tool call accepted input below minLength" >&2
+  exit 1
+fi
+grep -q 'shorter than minLength' "$TMP/schema-min"
+if sh "$MCP" call fake echo '{"text":"valid","extra":true}' "CALL MCP TOOL" > "$TMP/schema-extra" 2>&1; then
+  echo "MCP tool call accepted unexpected input property" >&2
+  exit 1
+fi
+grep -q 'unexpected property' "$TMP/schema-extra"
 sh "$MCP" call fake echo '{"text":"approved-output"}' "CALL MCP TOOL" > "$TMP/call"
 grep -q 'approved-output' "$TMP/call"
 sh "$MCP" deny fake echo "REMOVE MCP TOOL GRANT" | grep -q 'Revoked MCP tool grant'
