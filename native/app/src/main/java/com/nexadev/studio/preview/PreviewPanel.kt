@@ -3,6 +3,8 @@ package com.nexadev.studio.preview
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.view.ViewGroup
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,7 +52,12 @@ fun PreviewPanel(onDismiss: () -> Unit) {
     var pageError by remember { mutableStateOf("") }
     var currentUrl by remember { mutableStateOf(previewUrlForPort("5173")!!) }
     var reloadVersion by remember { mutableStateOf(0) }
+    var desktopViewport by remember { mutableStateOf(false) }
+    var consoleMessages by remember { mutableStateOf(emptyList<String>()) }
     val reportError by rememberUpdatedState<(String) -> Unit>({ pageError = it })
+    val reportConsole by rememberUpdatedState<(String) -> Unit>({ message ->
+        consoleMessages = (consoleMessages + message).takeLast(50)
+    })
 
     val webView = remember(context) {
         WebView(context).apply {
@@ -61,6 +69,15 @@ fun PreviewPanel(onDismiss: () -> Unit) {
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.setSupportMultipleWindows(false)
             settings.safeBrowsingEnabled = true
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                    if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR ||
+                        message.messageLevel() == ConsoleMessage.MessageLevel.WARNING) {
+                        reportConsole("${message.messageLevel()}: ${message.message().take(300)}")
+                    }
+                    return true
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val uri = request?.url ?: return true
@@ -132,6 +149,9 @@ fun PreviewPanel(onDismiss: () -> Unit) {
                 )
                 if (pageError.isNotBlank()) {
                     Text(pageError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                consoleMessages.takeLast(4).forEach { message ->
+                    Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                 }
                 AndroidView(
                     factory = { webView },
