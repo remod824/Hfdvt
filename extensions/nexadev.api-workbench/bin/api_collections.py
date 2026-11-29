@@ -95,7 +95,7 @@ def write_all(items, names):
             fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as out:
                 json.dump(items[name], out, ensure_ascii=False, indent=2)
-                out.write("\\n")
+                out.write("\n")
                 out.flush()
                 os.fsync(out.fileno())
         for name in names:
