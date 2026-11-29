@@ -23,6 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,10 +50,17 @@ internal fun previewUrlForPort(portText: String): String? {
     return if (port in 1024..65535) "http://localhost:$port" else null
 }
 
+internal fun desktopPreviewUserAgent(defaultUserAgent: String): String {
+    val chromeVersion = Regex("Chrome/([0-9.]+)").find(defaultUserAgent)?.groupValues?.get(1)
+        ?: return defaultUserAgent
+    return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$chromeVersion Safari/537.36"
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun PreviewPanel(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var port by remember { mutableStateOf("5173") }
     var pageError by remember { mutableStateOf("") }
     var currentUrl by remember { mutableStateOf(previewUrlForPort("5173")!!) }
@@ -98,6 +108,27 @@ fun PreviewPanel(onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+
+    val defaultUserAgent = remember(webView) { webView.settings.userAgentString }
+
+    DisposableEffect(lifecycleOwner, webView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    webView.onResume()
+                    webView.resumeTimers()
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    webView.onPause()
+                    webView.pauseTimers()
+                }
+                Lifecycle.Event.ON_DESTROY -> webView.stopLoading()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     DisposableEffect(webView) {
@@ -172,6 +203,7 @@ fun PreviewPanel(onDismiss: () -> Unit) {
                 factory = { webView },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 update = { view ->
+                    view.settings.userAgentString = if (desktopViewport) desktopPreviewUserAgent(defaultUserAgent) else defaultUserAgent
                     view.settings.useWideViewPort = desktopViewport
                     view.settings.loadWithOverviewMode = desktopViewport
                     view.settings.textZoom = if (desktopViewport) 85 else 100
