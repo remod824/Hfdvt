@@ -130,6 +130,36 @@ if HOME="$TMP/other-home" sh "$COLLECTIONS" import "$TMP/collection.json" >/dev/
   exit 1
 fi
 
+# Saved request execution must keep runtime secrets out of child argv and clean private inputs.
+python3 - "$ROOT/extensions/nexadev.api-workbench/bin/api_collections.py" "$TMP/private-input-home" <<'PYPRIVATE'
+import contextlib, importlib.util, io, os, pathlib, sys
+spec = importlib.util.spec_from_file_location("api_collections_private", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+module.ROOT = pathlib.Path(sys.argv[2]) / ".nexadev" / "api-collections"
+module.write_all({"private-test":{"name":"private-test","method":"POST","url":"https://example.com","expectedStatus":200,"expectedContains":"ok"}}, ["private-test"])
+captured = {}
+class Result:
+    returncode = 0
+    stdout = "HTTP_STATUS=200\\n=== BODY (first 200 KB; JSON formatted when possible) ===\\n{\\"ok\\":true}\\n"
+    stderr = ""
+def fake_run(argv, **kwargs):
+    captured["argv"] = argv
+    request_dir = pathlib.Path(argv[-1])
+    captured["dir"] = request_dir
+    captured["files"] = {name:(request_dir/name).read_text() for name in ("headers","query","body")}
+    captured["modes"] = {name:oct((request_dir/name).stat().st_mode & 0o777) for name in ("headers","query","body")}
+    return Result()
+module.subprocess.run = fake_run
+secrets = ["X-Api-Key: hidden-token", "user=private-value", '{"password":"hidden-body"}']
+with contextlib.redirect_stdout(io.StringIO()):
+    module.main(["run","private-test",*secrets])
+assert all(secret not in " ".join(captured["argv"]) for secret in secrets)
+assert captured["files"] == dict(zip(("headers","query","body"),secrets))
+assert set(captured["modes"].values()) == {"0o600"}
+assert not captured["dir"].exists(), "private request inputs were not cleaned up"
+PYPRIVATE
+
 # Inject a second-file commit failure and verify the collection import rolls back completely.
 python3 - "$ROOT/extensions/nexadev.api-workbench/bin/api_collections.py" "$TMP/transaction-home" <<'PYTRANSACTION'
 import importlib.util, pathlib, sys
