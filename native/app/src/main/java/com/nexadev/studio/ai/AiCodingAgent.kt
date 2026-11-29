@@ -14,7 +14,7 @@ class AiCodingAgent(
 ) {
     sealed interface TurnResult {
         data class Reply(val text: String) : TurnResult
-        data class ApprovalRequired(val proposal: AiWorkspaceTools.ProposedChange) : TurnResult
+        data class ApprovalRequired(val proposals: List<AiWorkspaceTools.ProposedChange>) : TurnResult
         data class Failed(val message: String) : TurnResult
     }
 
@@ -56,31 +56,30 @@ class AiCodingAgent(
         return runLoop(active, onText)
     }
 
-    /** Applies a reviewed proposal and resumes the same model conversation. */
+    /** Review one staged file; the model resumes only after the entire batch is decided. */
     @Synchronized
-    fun approveAndContinue(proposalId: String, onText: (String) -> Unit = {}): TurnResult {
-        val proposal = pending[proposalId] ?: return TurnResult.Failed("No pending proposal with this ID")
-        val callId = pendingCallIds[proposalId] ?: return TurnResult.Failed("Approval context is unavailable")
-        val active = conversation ?: return TurnResult.Failed("Conversation is no longer available")
-        val applied = runCatching { workspace.approve(proposalId) }
-            .getOrElse { return TurnResult.Failed(it.message?.take(240) ?: "Could not apply the approved change") }
+    fun reviewProposal(proposalId: String, approve: Boolean): List<AiWorkspaceTools.ProposedChange> {
+        pending[proposalId] ?: error("No pending proposal with this ID")
+        val callId = pendingCallIds[proposalId] ?: error("Approval context is unavailable")
+        val active = conversation ?: error("Conversation is no longer available")
+        if (approve) {
+            val applied = workspace.approve(proposalId)
+            appliedChanges.addLast(applied)
+            while (appliedChanges.size > MAX_UNDO_ENTRIES) appliedChanges.removeFirst()
+            active.messages.put(toolMessage(callId, "Approved and applied. Change id: $applied"))
+        } else {
+            workspace.discard(proposalId)
+            active.messages.put(toolMessage(callId, "The user rejected this proposed file change. Do not retry the same edit unless asked."))
+        }
         pending.remove(proposalId)
         pendingCallIds.remove(proposalId)
-        appliedChanges.addLast(applied)
-        while (appliedChanges.size > MAX_UNDO_ENTRIES) appliedChanges.removeFirst()
-        active.messages.put(toolMessage(callId, "Approved and applied. Change id: $applied"))
-        return runLoop(active, onText)
+        return pending.values.toList()
     }
 
-    /** Rejects a proposal and lets the model continue without writing the file. */
     @Synchronized
-    fun rejectAndContinue(proposalId: String, onText: (String) -> Unit = {}): TurnResult {
-        if (pending.remove(proposalId) == null) return TurnResult.Failed("No pending proposal with this ID")
-        val callId = pendingCallIds.remove(proposalId)
-            ?: return TurnResult.Failed("Approval context is unavailable")
+    fun continueAfterReview(onText: (String) -> Unit = {}): TurnResult {
+        if (pending.isNotEmpty()) return TurnResult.Failed("Review every proposed file change first")
         val active = conversation ?: return TurnResult.Failed("Conversation is no longer available")
-        workspace.discard(proposalId)
-        active.messages.put(toolMessage(callId, "The user rejected this proposed file change. Do not retry the same edit unless asked."))
         return runLoop(active, onText)
     }
 
@@ -130,28 +129,21 @@ class AiCodingAgent(
                     }
                 })
             active.messages.put(assistant)
-            for ((index, call) in completion.toolCalls.withIndex()) {
+            val proposals = mutableListOf<AiWorkspaceTools.ProposedChange>()
+            for (call in completion.toolCalls) {
                 when (val result = executeReadOnlyOrPropose(call)) {
                     is ToolResult.Proposal -> {
                         pending[result.proposal.id] = result.proposal
                         pendingCallIds[result.proposal.id] = call.id
-                        // A tool-call assistant message must receive exactly one result for
-                        // every call before the conversation can be sent again. Pause at the
-                        // first write proposal and explicitly close all later calls without
-                        // executing them; otherwise approval would resume with an invalid
-                        // OpenAI tool-call transcript.
-                        completion.toolCalls.drop(index + 1).forEach { skipped ->
-                            active.messages.put(toolMessage(
-                                skipped.id,
-                                "Not executed: another file change is awaiting user approval. Retry after it is reviewed."
-                            ))
-                        }
-                        return TurnResult.ApprovalRequired(result.proposal)
+                        proposals += result.proposal
                     }
                     is ToolResult.Output -> active.messages.put(toolMessage(call.id, result.value))
                     is ToolResult.Error -> active.messages.put(toolMessage(call.id, "Tool error: ${result.value}"))
                 }
             }
+            // Complete every tool result before resuming the model conversation.
+            // Writes are staged together and reviewed independently, one file at a time.
+            if (proposals.isNotEmpty()) return TurnResult.ApprovalRequired(proposals)
         }
         return TurnResult.Failed("The agent reached the tool-call limit. Review the current result and try a narrower task.")
     }

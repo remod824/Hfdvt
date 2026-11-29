@@ -60,7 +60,7 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
     var busy by remember { mutableStateOf(false) }
     var aiRequestRunning by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
-    var proposal by remember { mutableStateOf<AiWorkspaceTools.ProposedChange?>(null) }
+    var proposals by remember { mutableStateOf<List<AiWorkspaceTools.ProposedChange>>(emptyList()) }
     var undoAvailable by remember { mutableStateOf(agent.hasUndo()) }
     var pendingTest by remember { mutableStateOf<AiCommandRunner.TestTask?>(null) }
     var pendingDeleteProvider by remember { mutableStateOf<String?>(null) }
@@ -72,12 +72,12 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
             is AiCodingAgent.TurnResult.Reply -> {
                 messages += "AI" to streamingText.ifBlank { result.text }
                 streamingText = ""
-                proposal = null
+                proposals = emptyList()
             }
             is AiCodingAgent.TurnResult.ApprovalRequired -> {
                 if (streamingText.isNotBlank()) messages += "AI" to streamingText
                 streamingText = ""
-                proposal = result.proposal
+                proposals = result.proposals
             }
             is AiCodingAgent.TurnResult.Failed -> {
                 messages += "Ошибка" to result.message
@@ -159,7 +159,7 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                     if (busy) Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) { CircularProgressIndicator(); Text("Выполняется запрос…") }
                 }
                 OutlinedTextField(prompt, { prompt = it }, label = { Text("Задача для AI") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                Button(enabled = !busy && proposal == null && providerId.isNotBlank() && model.isNotBlank() && prompt.isNotBlank(), onClick = {
+                Button(enabled = !busy && proposals.isEmpty() && providerId.isNotBlank() && model.isNotBlank() && prompt.isNotBlank(), onClick = {
                     val text = prompt.trim(); prompt = ""; messages += "Вы" to text; streamingText = ""; busy = true; aiRequestRunning = true
                     scope.launch {
                         val result = withContext(Dispatchers.IO) {
@@ -175,26 +175,57 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                     }, modifier = Modifier.fillMaxWidth()) { Text("Отменить запрос") }
                 }
 
-                proposal?.let { change ->
-                    Text("Изменение ожидает подтверждения: ${change.path}", style = MaterialTheme.typography.titleSmall)
-                    Text(change.diff, modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(enabled = !busy, onClick = {
-                            busy = true; aiRequestRunning = true
-                            scope.launch {
-                                val result = withContext(Dispatchers.IO) { agent.approveAndContinue(change.id) { chunk -> scope.launch { streamingText += chunk } } }
-                                proposal = if (agent.hasPendingProposal(change.id)) change else null
-                                undoAvailable = agent.hasUndo()
-                                handle(result); busy = false; aiRequestRunning = false
+                if (proposals.isNotEmpty()) {
+                    Text("Проверка изменений (${proposals.size} файлов)", style = MaterialTheme.typography.titleMedium)
+                    Text("Каждый файл применяется отдельно. AI продолжит работу после решения по всем файлам.", style = MaterialTheme.typography.bodySmall)
+                    proposals.forEach { change ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 230.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(change.path, style = MaterialTheme.typography.titleSmall)
+                            Text(if (change.created) "Новый файл" else "Изменение существующего файла", style = MaterialTheme.typography.labelSmall)
+                            Text(change.diff, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(enabled = !busy, onClick = {
+                                    busy = true
+                                    scope.launch {
+                                        val result = withContext(Dispatchers.IO) { runCatching { agent.reviewProposal(change.id, true) } }
+                                        result.onSuccess { remaining ->
+                                            proposals = remaining
+                                            undoAvailable = agent.hasUndo()
+                                            if (remaining.isEmpty()) {
+                                                aiRequestRunning = true
+                                                val next = withContext(Dispatchers.IO) {
+                                                    agent.continueAfterReview { chunk -> scope.launch { streamingText += chunk } }
+                                                }
+                                                handle(next)
+                                                aiRequestRunning = false
+                                            } else status = "Файл применён. Осталось проверить: ${remaining.size}"
+                                        }.onFailure { status = it.message ?: "Не удалось применить изменение" }
+                                        busy = false
+                                    }
+                                }) { Text("Применить") }
+                                OutlinedButton(enabled = !busy, onClick = {
+                                    busy = true
+                                    scope.launch {
+                                        val result = withContext(Dispatchers.IO) { runCatching { agent.reviewProposal(change.id, false) } }
+                                        result.onSuccess { remaining ->
+                                            proposals = remaining
+                                            if (remaining.isEmpty()) {
+                                                aiRequestRunning = true
+                                                val next = withContext(Dispatchers.IO) {
+                                                    agent.continueAfterReview { chunk -> scope.launch { streamingText += chunk } }
+                                                }
+                                                handle(next)
+                                                aiRequestRunning = false
+                                            } else status = "Изменение отклонено. Осталось проверить: ${remaining.size}"
+                                        }.onFailure { status = it.message ?: "Не удалось отклонить изменение" }
+                                        busy = false
+                                    }
+                                }) { Text("Отклонить") }
                             }
-                        }) { Text("Применить") }
-                        OutlinedButton(enabled = !busy, onClick = {
-                            busy = true; aiRequestRunning = true
-                            scope.launch {
-                                val result = withContext(Dispatchers.IO) { agent.rejectAndContinue(change.id) { chunk -> scope.launch { streamingText += chunk } } }
-                                proposal = null; handle(result); busy = false; aiRequestRunning = false
-                            }
-                        }) { Text("Отклонить") }
+                        }
                     }
                 }
 
