@@ -171,6 +171,10 @@ class AiCodingAgent(
                 val matches = workspace.searchFiles(query, 100)
                 ToolResult.Output(matches.joinToString("\n") { "${it.path}:${it.line}: ${it.text}" }.take(MAX_TOOL_OUTPUT))
             }
+            "list_project_files" -> {
+                val files = workspace.listProjectFiles(300)
+                ToolResult.Output(files.joinToString("\n") { "${it.path} (${it.sizeBytes} bytes)" }.ifBlank { "No eligible project files found." }.take(MAX_TOOL_OUTPUT))
+            }
             "propose_write" -> {
                 val content = call.arguments.optString("content")
                 ToolResult.Proposal(workspace.proposeWrite(path, content))
