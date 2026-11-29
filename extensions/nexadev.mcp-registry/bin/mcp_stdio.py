@@ -163,8 +163,8 @@ def tools_action(session, info):
         schema = item.get("inputSchema", {})
         if not isinstance(name, str) or not name or len(name) > 128 or name in seen:
             fail("MCP server returned an invalid or duplicate tool name")
-        if not isinstance(schema, dict):
-            fail(f"MCP tool {name!r} has a non-object input schema")
+        if not isinstance(schema, dict) or schema.get("type") != "object":
+            fail(f"MCP tool {name!r} must declare an object input schema")
         try:
             schema_size = len(json.dumps(schema, ensure_ascii=False).encode("utf-8"))
         except (TypeError, ValueError):
@@ -267,7 +267,9 @@ def call_action(session, info, tool_name, raw_arguments):
     selected = next((item for item in tools if isinstance(item, dict) and item.get("name") == tool_name), None)
     if selected is None:
         fail("Selected tool is not exposed by this server")
-    schema = selected.get("inputSchema", {})
+    schema = selected.get("inputSchema")
+    if not isinstance(schema, dict) or schema.get("type") != "object":
+        fail("Selected MCP tool has no valid object input schema")
     schema_errors = validate_schema(arguments, schema)
     if schema_errors:
         fail("MCP tool arguments failed input schema validation: " + "; ".join(schema_errors[:8]))
