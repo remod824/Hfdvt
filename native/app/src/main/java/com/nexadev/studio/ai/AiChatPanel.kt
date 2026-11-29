@@ -73,6 +73,9 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                 messages += "AI" to streamingText.ifBlank { result.text }
                 streamingText = ""
                 proposals = emptyList()
+                if (result.promptTokens != null || result.completionTokens != null) {
+                    status = "Токены: вход ${result.promptTokens ?: "—"}, выход ${result.completionTokens ?: "—"}"
+                }
             }
             is AiCodingAgent.TurnResult.ApprovalRequired -> {
                 if (streamingText.isNotBlank()) messages += "AI" to streamingText

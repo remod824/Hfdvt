@@ -138,6 +138,8 @@ class AiProviderClient(
         val output = StringBuilder()
         data class PartialCall(var id: String = "", var name: String = "", val args: StringBuilder = StringBuilder())
         val partialCalls = sortedMapOf<Int, PartialCall>()
+        var promptTokens: Int? = null
+        var completionTokens: Int? = null
         try {
             val bytes = body.toString().toByteArray(Charsets.UTF_8)
             require(bytes.size <= MAX_REQUEST_BODY_BYTES)
@@ -152,7 +154,12 @@ class AiProviderClient(
                     if (!line.startsWith("data:")) return@forEach
                     val payload = line.removePrefix("data:").trim()
                     if (payload.isEmpty() || payload == "[DONE]") return@forEach
-                    val delta = JSONObject(payload).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta") ?: return@forEach
+                    val event = JSONObject(payload)
+                    event.optJSONObject("usage")?.let { usage ->
+                        usage.optInt("prompt_tokens", -1).takeIf { it >= 0 }?.let { promptTokens = it }
+                        usage.optInt("completion_tokens", -1).takeIf { it >= 0 }?.let { completionTokens = it }
+                    }
+                    val delta = event.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta") ?: return@forEach
                     val content = delta.optString("content").takeIf { it.isNotEmpty() }
                     if (content != null) {
                         output.append(content)
@@ -182,7 +189,7 @@ class AiProviderClient(
             require(item.name in ALLOWED_TOOLS)
             AiToolCall(item.id, item.name, JSONObject(item.args.toString()))
         }
-        AiCompletion(output.toString(), calls)
+        AiCompletion(output.toString(), calls, promptTokens, completionTokens)
     }
 
     private fun stringSchema(description: String) =

@@ -57,7 +57,8 @@ automated tests, and device-level verification exist.
 - [ ] Production unified-diff review, per-file accept/reject and persistent checkpoints/undo
 - [x] Bounded conversation/tool payloads, network timeouts and streamed response text
 - [x] Active AI HTTP request cancellation disconnects all tracked calls; disposing the chat panel cancels active requests (automated cancellation regression test; device verification remains open).
-- [ ] Token/cost display, persistent conversation history and on-device verification.
+- [ ] Token/cost display and on-device verification.
+- [x] Bounded per-project AI conversation history persists privately without API credentials; explicit restore/clear controls and isolation/size/role tests.
 - [ ] Regression tests for path traversal, secrets in logs and failed partial edits
 
 ### 3. Web preview and dev-server manager

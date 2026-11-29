@@ -13,7 +13,7 @@ class AiCodingAgent(
     private val workspace: AiWorkspaceTools,
 ) {
     sealed interface TurnResult {
-        data class Reply(val text: String) : TurnResult
+        data class Reply(val text: String, val promptTokens: Int? = null, val completionTokens: Int? = null) : TurnResult
         data class ApprovalRequired(val proposals: List<AiWorkspaceTools.ProposedChange>) : TurnResult
         data class Failed(val message: String) : TurnResult
     }
@@ -108,12 +108,17 @@ class AiCodingAgent(
     }
 
     private fun runLoop(active: Conversation, onText: (String) -> Unit): TurnResult {
+        var promptTokens = 0
+        var completionTokens = 0
+        var usageReported = false
         repeat(MAX_TOOL_ROUNDS) {
             val completion = client.completeWithToolsStreaming(
                 vault.profiles().firstOrNull { it.id == active.providerId }?.baseUrl
                     ?: return TurnResult.Failed("AI provider was removed"),
                 active.apiKey, active.model, active.messages.toString(), onText,
             ).getOrElse { return TurnResult.Failed(it.message?.take(240) ?: "AI request failed") }
+            completion.promptTokens?.let { promptTokens = (promptTokens.toLong() + it).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(); usageReported = true }
+            completion.completionTokens?.let { completionTokens = (completionTokens.toLong() + it).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(); usageReported = true }
             if (completion.toolCalls.isEmpty()) {
                 val reply = completion.text.ifBlank { "The model returned an empty response." }
                 active.messages.put(message("assistant", reply))

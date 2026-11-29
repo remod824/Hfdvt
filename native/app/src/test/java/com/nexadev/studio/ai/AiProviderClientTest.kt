@@ -40,6 +40,7 @@ class AiProviderClientTest {
                     val body = listOf(
                         """data: {"choices":[{"delta":{"content":"Hel"}}]}""",
                         """data: {"choices":[{"delta":{"content":"lo"}}]}""",
+                        """data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":7}}""",
                         "data: [DONE]",
                         "",
                     ).joinToString("\n")
@@ -61,6 +62,8 @@ class AiProviderClientTest {
             assertTrue("SSE test server did not finish", !worker.isAlive)
             assertTrue(result.isSuccess)
             assertEquals("Hello", result.getOrThrow().text)
+            assertEquals(12, result.getOrThrow().promptTokens)
+            assertEquals(7, result.getOrThrow().completionTokens)
             assertEquals(listOf("Hel", "lo"), chunks)
             assertTrue(result.getOrThrow().toolCalls.isEmpty())
         }
