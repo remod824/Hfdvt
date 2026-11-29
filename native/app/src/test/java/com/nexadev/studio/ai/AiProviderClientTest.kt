@@ -6,6 +6,9 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.net.ServerSocket
 import kotlin.concurrent.thread
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 class AiProviderClientTest {
     @Test fun streamsContentDeltasAsTheyArrive() {
@@ -71,4 +74,103 @@ class AiProviderClientTest {
         ) {}
         assertTrue(result.isFailure)
     }
+
+    @Test fun cancellingActiveStreamDoesNotPoisonTheNextRequest() {
+        ServerSocket(0).use { server ->
+            server.soTimeout = 15_000
+            val firstRequestReceived = CountDownLatch(1)
+            val serverFailure = AtomicReference<Throwable?>(null)
+            val worker = thread {
+                try {
+                    server.accept().use { socket ->
+                        socket.soTimeout = 15_000
+                        val input = socket.getInputStream()
+                        val headers = ByteArrayOutputStream()
+                        var marker = 0
+                        while (marker < 4) {
+                            val next = input.read()
+                            if (next < 0) error("Incomplete first HTTP headers")
+                            headers.write(next)
+                            marker = when {
+                                marker == 0 && next == 13 -> 1
+                                marker == 1 && next == 10 -> 2
+                                marker == 2 && next == 13 -> 3
+                                marker == 3 && next == 10 -> 4
+                                next == 13 -> 1
+                                else -> 0
+                            }
+                        }
+                        val headerText = headers.toString(Charsets.UTF_8.name())
+                        val contentLength = Regex("(?im)^Content-Length:\\s*(\\d+)")
+                            .find(headerText)?.groupValues?.get(1)?.toInt() ?: 0
+                        repeat(contentLength) { if (input.read() < 0) error("Incomplete first request body") }
+                        firstRequestReceived.countDown()
+                        // The client is waiting for a response. Cancellation should close this socket.
+                        while (input.read() >= 0) Unit
+                    }
+                    server.accept().use { socket ->
+                        socket.soTimeout = 15_000
+                        val input = socket.getInputStream()
+                        val headers = ByteArrayOutputStream()
+                        var marker = 0
+                        while (marker < 4) {
+                            val next = input.read()
+                            if (next < 0) error("Incomplete second HTTP headers")
+                            headers.write(next)
+                            marker = when {
+                                marker == 0 && next == 13 -> 1
+                                marker == 1 && next == 10 -> 2
+                                marker == 2 && next == 13 -> 3
+                                marker == 3 && next == 10 -> 4
+                                next == 13 -> 1
+                                else -> 0
+                            }
+                        }
+                        val headerText = headers.toString(Charsets.UTF_8.name())
+                        val contentLength = Regex("(?im)^Content-Length:\\s*(\\d+)")
+                            .find(headerText)?.groupValues?.get(1)?.toInt() ?: 0
+                        repeat(contentLength) { if (input.read() < 0) error("Incomplete second request body") }
+                        val body = "data: {\\"choices\\":[{\\"delta\\":{\\"content\\":\\"second-ok\\"}}]}\\n data: [DONE]\\n"
+                            .replace("\\n ", "\\n")
+                        val bytes = body.toByteArray(Charsets.UTF_8)
+                        socket.getOutputStream().apply {
+                            write(("HTTP/1.1 200 OK\\r\\nContent-Type: text/event-stream\\r\\nContent-Length: ${bytes.size}\\r\\nConnection: close\\r\\n\\r\\n").toByteArray())
+                            write(bytes)
+                            flush()
+                        }
+                    }
+                } catch (failure: Throwable) {
+                    serverFailure.set(failure)
+                }
+            }
+
+            val client = AiProviderClient(readTimeoutMs = 15_000)
+            val firstResult = AtomicReference<Result<AiCompletion>?>(null)
+            val firstCall = thread {
+                firstResult.set(client.completeWithToolsStreaming(
+                    "http://127.0.0.1:${server.localPort}/v1",
+                    "test-key", "test-model",
+                    """[{"role":"user","content":"first"}]""",
+                ) {})
+            }
+
+            assertTrue("First request never reached the test server", firstRequestReceived.await(10, TimeUnit.SECONDS))
+            client.cancelCurrentRequest()
+            firstCall.join(10_000)
+            assertTrue("Cancelled request did not return", !firstCall.isAlive)
+            assertTrue("Cancelled request should fail", firstResult.get()?.isFailure == true)
+
+            val second = client.completeWithToolsStreaming(
+                "http://127.0.0.1:${server.localPort}/v1",
+                "test-key", "test-model",
+                """[{"role":"user","content":"second"}]""",
+            ) {}
+            worker.join(10_000)
+            assertTrue("Test server did not finish", !worker.isAlive)
+            serverFailure.get()?.let { throw AssertionError("Test server failed", it) }
+            assertTrue(second.isSuccess)
+            assertEquals("second-ok", second.getOrThrow().text)
+        }
+    }
+
 }
