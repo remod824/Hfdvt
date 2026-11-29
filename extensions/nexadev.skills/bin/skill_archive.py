@@ -72,7 +72,10 @@ def validate_skill(folder, expected_name):
 def export_skill(scope, name, archive):
     folder = skill_dir(scope, name)
     version = validate_skill(folder, name)
-    out = Path(archive).expanduser().resolve()
+    requested_out = Path(archive).expanduser()
+    if requested_out.is_symlink():
+        fail("Refusing to overwrite a symlinked archive path.")
+    out = requested_out.resolve()
     if folder.resolve() == out or folder.resolve() in out.parents:
         fail("Archive output cannot be inside the Skill folder.")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -95,7 +98,10 @@ def export_skill(scope, name, archive):
 
 
 def import_skill(scope, archive):
-    src = Path(archive).expanduser().resolve()
+    requested_src = Path(archive).expanduser()
+    if requested_src.is_symlink():
+        fail("Refusing to import through a symlinked archive path.")
+    src = requested_src.resolve()
     if not src.is_file():
         fail("Archive file not found.")
     with zipfile.ZipFile(src) as z:
