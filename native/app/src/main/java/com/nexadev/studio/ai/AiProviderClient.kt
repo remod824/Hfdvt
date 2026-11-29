@@ -12,30 +12,23 @@ class AiProviderClient(
     private val readTimeoutMs: Int = 60_000,
 ) {
     private var activeConnection: HttpURLConnection? = null
-    private var cancelRequested = false
 
-    /** Interrupts the active request, including the small window before its socket is opened. */
+    /** Interrupts the active request without poisoning a later request if called after completion. */
     fun cancelCurrentRequest() {
         synchronized(this) {
-            val active = activeConnection
-            if (active == null) cancelRequested = true else active.disconnect()
+            activeConnection?.disconnect()
         }
     }
 
     private fun track(connection: HttpURLConnection) {
         synchronized(this) {
             activeConnection = connection
-            if (cancelRequested) {
-                cancelRequested = false
-                connection.disconnect()
-            }
         }
     }
 
     private fun untrack(connection: HttpURLConnection) {
         synchronized(this) {
             if (activeConnection === connection) activeConnection = null
-            cancelRequested = false
         }
     }
     fun discoverModels(baseUrl: String, apiKey: String): Result<List<String>> = runCatching {
