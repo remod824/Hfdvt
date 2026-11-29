@@ -147,6 +147,20 @@ fun PreviewPanel(onDismiss: () -> Unit) {
                     "Открывается только localhost. Сначала запусти dev-сервер через NexaDev Preview.",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = {
+                        desktopViewport = false
+                        reloadVersion++
+                    }, enabled = desktopViewport) { Text("Мобильный вид") }
+                    OutlinedButton(onClick = {
+                        desktopViewport = true
+                        reloadVersion++
+                    }, enabled = !desktopViewport) { Text("Компьютерный вид") }
+                    Spacer(modifier = Modifier.weight(1f))
+                    TextButton(onClick = { consoleMessages = emptyList() }, enabled = consoleMessages.isNotEmpty()) {
+                        Text("Очистить консоль")
+                    }
+                }
                 if (pageError.isNotBlank()) {
                     Text(pageError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
@@ -157,6 +171,9 @@ fun PreviewPanel(onDismiss: () -> Unit) {
                     factory = { webView },
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     update = { view ->
+                        view.settings.useWideViewPort = desktopViewport
+                        view.settings.loadWithOverviewMode = desktopViewport
+                        view.settings.textZoom = if (desktopViewport) 85 else 100
                         val key = "$currentUrl#$reloadVersion"
                         if (view.tag != key) {
                             view.tag = key
