@@ -119,6 +119,23 @@ class AiWorkspaceToolsTest {
         } finally { root.deleteRecursively() }
     }
 
+    @Test fun exactPatchIsStagedAndRejectsAmbiguousMatches() {
+        val root = Files.createTempDirectory("nexadev-workspace-patch").toFile()
+        try {
+            val file = root.resolve("src/main.kt").apply { parentFile.mkdirs(); writeText("fun old() = 1\\nfun keep() = 2\\n") }
+            val tools = AiWorkspaceTools(root)
+            val proposal = tools.proposePatch("src/main.kt", "fun old() = 1", "fun fresh() = 3")
+            assertEquals("fun old() = 1\\nfun keep() = 2\\n", file.readText())
+            assertTrue(proposal.diff.contains("-fun old() = 1"))
+            tools.approve(proposal.id)
+            assertEquals("fun fresh() = 3\\nfun keep() = 2\\n", file.readText())
+            assertThrows(IllegalArgumentException::class.java) {
+                tools.proposePatch("src/main.kt", "fun", "changed")
+            }
+            assertEquals("fun fresh() = 3\\nfun keep() = 2\\n", file.readText())
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun failedApprovalKeepsProposalAvailableForSafeRetry() {
         val root = Files.createTempDirectory("nexadev-workspace").toFile()
         try {

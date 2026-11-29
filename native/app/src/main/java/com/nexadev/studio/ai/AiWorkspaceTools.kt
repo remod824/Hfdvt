@@ -143,6 +143,20 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
         return ProposedChange(id, path, before == null, createDiff(before?.decodeToString().orEmpty(), content))
     }
 
+    /** Prepare a unique exact-text patch; it remains staged until explicit approval. */
+    @Synchronized fun proposePatch(path: String, find: String, replacement: String): ProposedChange {
+        require(find.isNotEmpty() && find.length <= MAX_PATCH_CHARS) { "Patch search text is empty or too large" }
+        require(replacement.length <= MAX_PATCH_CHARS) { "Patch replacement is too large" }
+        val original = readFile(path)
+        val start = original.indexOf(find)
+        require(start >= 0) { "Patch target text was not found" }
+        require(original.indexOf(find, start + find.length) < 0) {
+            "Patch target text is ambiguous; include more surrounding context"
+        }
+        val updated = original.replaceRange(start, start + find.length, replacement)
+        return proposeWrite(path, updated)
+    }
+
     /** Applies only the exact staged bytes, and only if the source has not changed since review. */
     @Synchronized fun approve(changeId: String): String {
         val change = staged[changeId] ?: error("Change is missing or already handled")
@@ -348,6 +362,7 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
 
     private companion object {
         val SENSITIVE_DIRS = setOf("keys", "certs", "certificates", "private")
+        const val MAX_PATCH_CHARS = 32 * 1024
         const val MAX_FILE_BYTES = 1024 * 1024
         const val MAX_SYMBOL_FILE_BYTES = 256 * 1024
         const val MAX_SYMBOL_SCAN_BYTES = 8L * 1024 * 1024
