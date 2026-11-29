@@ -57,7 +57,8 @@ automated tests, and device-level verification exist.
 - [ ] Production unified-diff review, per-file accept/reject and persistent checkpoints/undo
 - [x] Bounded conversation/tool payloads, network timeouts and streamed response text
 - [x] Active AI HTTP request cancellation disconnects all tracked calls; disposing the chat panel cancels active requests (automated cancellation regression test; device verification remains open).
-- [ ] Token/cost display and on-device verification.
+- [x] Provider-reported prompt/completion token usage is displayed when available.
+- [ ] Cost estimates and on-device verification.
 - [x] Bounded per-project AI conversation history persists privately without API credentials; explicit restore/clear controls and isolation/size/role tests.
 - [ ] Regression tests for path traversal, secrets in logs and failed partial edits
 
@@ -80,7 +81,8 @@ automated tests, and device-level verification exist.
 - [x] Upstream Git remote clone, fetch, pull and push operations
 - [x] Host token storage encrypted with Android Keystore; tokens are passed to one git process through its environment, not written to remote URLs or .git/config
 - [ ] GitHub OAuth/device flow; current authentication uses a user-supplied personal access token
-- [ ] Merge-conflict editor and recovery workflow
+- [x] Backup-first Git conflict recovery: inspect unmerged paths, save base/ours/theirs blobs in private `.git` storage, restore a selected version, validate markers/whitespace and explicitly stage one resolved file.
+- [ ] Native merge-conflict editor and on-device validation
 - [ ] Device tests for auth expiry, rejected push, merge conflict and offline recovery
 
 ### 6. Deploy and package
@@ -92,7 +94,8 @@ automated tests, and device-level verification exist.
 
 ### 7. Extensibility and quality
 - [x] Project MCP server configuration registry with validation and explicit add/remove controls
-- [ ] Native MCP transport/runtime, tool discovery, per-tool approval prompts, runtime allowlists, OAuth/secret storage and device-level validation
+- [x] One-shot stdio MCP transport with JSON-RPC initialization, tool discovery and an exact per-call confirmation; commands run without a shell and are started only by explicit user action.
+- [ ] Persistent MCP sessions, AI-agent integration, runtime allowlists, OAuth/secret storage and device-level validation
 - [x] Project-level AGENTS.md and Claude Code Skill starter with reviewable safety instructions
 - [x] Initial native Skills Manager extension with project/user scope, create/list/validate/remove and semver metadata
 - [x] Skill ZIP import/export with archive traversal/symlink/size checks; explicit snapshots and confirmation-gated rollback

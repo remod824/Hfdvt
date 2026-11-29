@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Explicit one-shot MCP stdio client; configured servers are never launched automatically."""
+import json, os, selectors, subprocess, sys, time
+from pathlib import Path
+
+MAX_LINE = 1024 * 1024
+MAX_TOOLS = 100
+TIMEOUT = 15
+PROTOCOL = "2025-03-26"
+
+def fail(message, code=2):
+    print(message, file=sys.stderr)
+    raise SystemExit(code)
+
+def load_server(config_path, name):
+    try:
+        entry = json.loads(Path(config_path).read_text(encoding="utf-8"))["mcpServers"][name]
+    except Exception as exc:
+        fail(f"Cannot load MCP server {name!r}: {exc}")
+    if not isinstance(entry, dict) or entry.get("type", "stdio") != "stdio":
+        fail("Selected entry is not a stdio MCP server")
+    command, args = entry.get("command"), entry.get("args", [])
+    if not isinstance(command, str) or not command.strip():
+        fail("MCP command must be a non-empty string")
+    if not isinstance(args, list) or len(args) > 64 or not all(isinstance(x, str) for x in args):
+        fail("MCP args must be an array of at most 64 strings")
+    if sum(map(len, args)) > 8192:
+        fail("MCP args exceed the size limit")
+    return [command, *args]
+
+class StdioSession:
+    def __init__(self, argv, cwd):
+        env = {k: v for k, v in os.environ.items()
+               if k in {"PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "TERM"}}
+        self.process = subprocess.Popen(argv, cwd=str(cwd), env=env, stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, shell=False, bufsize=0)
+        self.selector = selectors.DefaultSelector()
+        self.selector.register(self.process.stdout, selectors.EVENT_READ)
+        os.set_blocking(self.process.stdout.fileno(), False)
+        self.buffer = bytearray()
+        self.next_id = 1
+
+    def send(self, message):
+        if self.process.poll() is not None:
+            fail("MCP server exited before replying")
+        raw = (json.dumps(message, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+        if len(raw) > MAX_LINE:
+            fail("MCP request exceeds the size limit")
+        try:
+            self.process.stdin.write(raw)
+            self.process.stdin.flush()
+        except (BrokenPipeError, OSError):
+            fail("Could not write to MCP server stdin")
+
+    def read_message(self):
+        deadline = time.monotonic() + TIMEOUT
+        while time.monotonic() < deadline:
+            newline = self.buffer.find(b"\n")
+            if newline >= 0:
+                raw = bytes(self.buffer[:newline]).strip()
+                del self.buffer[:newline + 1]
+                if not raw:
+                    continue
+                try:
+                    value = json.loads(raw.decode("utf-8"))
+                except Exception:
+                    fail("MCP server returned invalid JSON-RPC")
+                if not isinstance(value, dict):
+                    fail("MCP server returned a non-object JSON-RPC message")
+                return value
+            if len(self.buffer) > MAX_LINE:
+                fail("MCP server response line exceeds the size limit")
+            if not self.selector.select(max(0, deadline - time.monotonic())):
+                break
+            try:
+                chunk = os.read(self.process.stdout.fileno(), 65536)
+            except BlockingIOError:
+                continue
+            if not chunk:
+                fail("MCP server closed stdout before replying")
+            self.buffer.extend(chunk)
+        fail("Timed out waiting for MCP server response", 6)
+
+    def request(self, method, params=None):
+        request_id = self.next_id
+        self.next_id += 1
+        message = {"jsonrpc": "2.0", "id": request_id, "method": method}
+        if params is not None:
+            message["params"] = params
+        self.send(message)
+        while True:
+            response = self.read_message()
+            if response.get("id") != request_id:
+                continue
+            if "error" in response:
+                fail(f"MCP {method} failed: {json.dumps(response['error'], ensure_ascii=False)[:1000]}")
+            if "result" not in response:
+                fail(f"MCP {method} returned no result")
+            return response["result"]
+
+    def notify(self, method):
+        self.send({"jsonrpc": "2.0", "method": method})
+
+    def initialize(self):
+        result = self.request("initialize", {
+            "protocolVersion": PROTOCOL, "capabilities": {},
+            "clientInfo": {"name": "NexaDev Studio", "version": "0.1.0"}})
+        if not isinstance(result, dict) or not isinstance(result.get("protocolVersion"), str):
+            fail("MCP server returned an invalid initialize result")
+        self.notify("notifications/initialized")
+        return result
+
+    def close(self):
+        self.selector.close()
+        try:
+            self.process.stdin.close()
+            self.process.wait(timeout=1)
+        except Exception:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=1)
+            except Exception:
+                self.process.kill()
+                self.process.wait()
+
+def with_server(config, name, action):
+    session = StdioSession(load_server(config, name), Path.cwd())
+    try:
+        info = session.initialize()
+        return action(session, info)
+    finally:
+        session.close()
+
+def tools_action(session, info):
+    result = session.request("tools/list", {})
+    tools = result.get("tools") if isinstance(result, dict) else None
+    if not isinstance(tools, list) or len(tools) > MAX_TOOLS:
+        fail("MCP server returned an invalid or oversized tools list")
+    safe, seen = [], set()
+    for item in tools:
+        if not isinstance(item, dict):
+            continue
+        name = item.get("name")
+        if not isinstance(name, str) or not name or len(name) > 128 or name in seen:
+            fail("MCP server returned an invalid or duplicate tool name")
+        seen.add(name)
+        safe.append({"name": name, "description": str(item.get("description", ""))[:1000],
+                     "inputSchema": item.get("inputSchema", {})})
+    print(json.dumps({"server": info.get("serverInfo", {}), "tools": safe},
+                     ensure_ascii=False, indent=2))
+
+def call_action(session, info, tool_name, raw_arguments):
+    if not tool_name or len(tool_name) > 128:
+        fail("Invalid MCP tool name")
+    try:
+        arguments = json.loads(raw_arguments)
+    except Exception as exc:
+        fail(f"Tool arguments must be JSON: {exc}")
+    if not isinstance(arguments, dict):
+        fail("Tool arguments must be a JSON object")
+    listed = session.request("tools/list", {})
+    tools = listed.get("tools", []) if isinstance(listed, dict) else []
+    if not any(isinstance(item, dict) and item.get("name") == tool_name for item in tools):
+        fail("Selected tool is not exposed by this server")
+    result = session.request("tools/call", {"name": tool_name, "arguments": arguments})
+    output = json.dumps(result, ensure_ascii=False, indent=2)
+    if len(output.encode("utf-8")) > MAX_LINE:
+        fail("MCP tool response exceeds the size limit")
+    print(output)
+
+def main():
+    if len(sys.argv) < 4:
+        fail("Usage: mcp_stdio.py tools CONFIG SERVER | call CONFIG SERVER TOOL JSON_ARGS")
+    action, config, name = sys.argv[1:4]
+    if action == "tools":
+        with_server(config, name, tools_action)
+    elif action == "call" and len(sys.argv) == 6:
+        with_server(config, name, lambda s, i: call_action(s, i, sys.argv[4], sys.argv[5]))
+    else:
+        fail("Invalid MCP runtime arguments")
+
+if __name__ == "__main__":
+    main()

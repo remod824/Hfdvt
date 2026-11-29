@@ -5,6 +5,7 @@ MCP="$ROOT/extensions/nexadev.mcp-registry/bin/mcp.sh"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 sh -n "$MCP"
+python3 -m py_compile "$ROOT/extensions/nexadev.mcp-registry/bin/mcp_stdio.py"
 mkdir -p "$TMP/project"
 cd "$TMP/project"
 printf '{"otherSetting":true}\n' > .mcp.json

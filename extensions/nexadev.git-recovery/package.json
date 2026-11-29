@@ -1,0 +1,194 @@
+{
+  "name": "git-recovery",
+  "publisher": "nexadev",
+  "version": "0.1.0",
+  "displayName": "NexaDev Git Conflict Recovery",
+  "description": "Backup-first inspection, restore and explicit staging for Git merge conflicts.",
+  "license": "AGPL-3.0",
+  "engines": {
+    "easyide": "^0.3.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "nexadev.gitRecovery.list",
+        "title": "List Git Conflicts",
+        "category": "NexaDev Git"
+      },
+      {
+        "command": "nexadev.gitRecovery.backup",
+        "title": "Back Up Git Conflict Stages",
+        "category": "NexaDev Git"
+      },
+      {
+        "command": "nexadev.gitRecovery.inspect",
+        "title": "Inspect Git Conflict",
+        "category": "NexaDev Git"
+      },
+      {
+        "command": "nexadev.gitRecovery.check",
+        "title": "Check Resolved Git File",
+        "category": "NexaDev Git"
+      },
+      {
+        "command": "nexadev.gitRecovery.restore",
+        "title": "Restore Git Conflict Version",
+        "category": "NexaDev Git"
+      },
+      {
+        "command": "nexadev.gitRecovery.stage",
+        "title": "Stage Resolved Git File",
+        "category": "NexaDev Git"
+      }
+    ]
+  },
+  "easyide": {
+    "capabilities": [
+      "sandbox.exec"
+    ],
+    "actions": {
+      "nexadev.gitRecovery.list": {
+        "type": "sandboxExec",
+        "command": [
+          "python3",
+          "${extensionPath}/bin/git_recovery.py",
+          "list"
+        ],
+        "cwd": "${workspaceFolder}",
+        "output": "capture",
+        "timeoutSec": 15
+      },
+      "nexadev.gitRecovery.backup": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "path",
+            "prompt": "Project-relative conflicted file path"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "python3",
+              "${extensionPath}/bin/git_recovery.py",
+              "backup",
+              "${input:path}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
+          }
+        ]
+      },
+      "nexadev.gitRecovery.inspect": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "path",
+            "prompt": "Project-relative conflicted file path"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "python3",
+              "${extensionPath}/bin/git_recovery.py",
+              "inspect",
+              "${input:path}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 15
+          }
+        ]
+      },
+      "nexadev.gitRecovery.check": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "path",
+            "prompt": "Project-relative resolved file path"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "python3",
+              "${extensionPath}/bin/git_recovery.py",
+              "check",
+              "${input:path}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 15
+          }
+        ]
+      },
+      "nexadev.gitRecovery.restore": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "path",
+            "prompt": "Project-relative conflicted file path"
+          },
+          {
+            "type": "showInputBox",
+            "id": "version",
+            "prompt": "Version to restore: base, ours or theirs"
+          },
+          {
+            "type": "showInputBox",
+            "id": "confirm",
+            "prompt": "Type RESTORE CONFLICT VERSION to replace the working file"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "python3",
+              "${extensionPath}/bin/git_recovery.py",
+              "restore",
+              "${input:path}",
+              "${input:version}",
+              "${input:confirm}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
+          }
+        ]
+      },
+      "nexadev.gitRecovery.stage": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "path",
+            "prompt": "Project-relative resolved file path"
+          },
+          {
+            "type": "showInputBox",
+            "id": "confirm",
+            "prompt": "Type STAGE RESOLVED FILE to stage this single path"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "python3",
+              "${extensionPath}/bin/git_recovery.py",
+              "stage",
+              "${input:path}",
+              "${input:confirm}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
+          }
+        ]
+      }
+    }
+  }
+}

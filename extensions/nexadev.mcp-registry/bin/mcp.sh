@@ -88,6 +88,20 @@ except Exception:
 print(f"Added MCP server '{name}' to {p}. It has not been started.")
 PY
     ;;
+  tools)
+    name=${2:-}
+    valid_name "$name" || { echo "Invalid MCP server name." >&2; exit 2; }
+    python_tool
+    python3 "$(dirname "$0")/mcp_stdio.py" tools "$file" "$name"
+    ;;
+  call)
+    name=${2:-}; tool=${3:-}; args=${4:-}; confirm=${5:-}
+    valid_name "$name" || { echo "Invalid MCP server name." >&2; exit 2; }
+    [ -n "$tool" ] && [ -n "$args" ] || { echo "Tool name and JSON arguments are required." >&2; exit 2; }
+    [ "$confirm" = "CALL MCP TOOL" ] || { echo "Explicit per-tool confirmation did not match; no call made." >&2; exit 2; }
+    python_tool
+    python3 "$(dirname "$0")/mcp_stdio.py" call "$file" "$name" "$tool" "$args"
+    ;;
   remove)
     name=${2:-}; confirm=${3:-}
     valid_name "$name" || { echo "Invalid MCP server name." >&2; exit 2; }
@@ -114,5 +128,5 @@ except Exception:
 print(f"Removed MCP server '{name}'.")
 PY
     ;;
-  *) echo "Usage: mcp.sh list|validate|add NAME COMMAND JSON_ARGS|remove NAME 'REMOVE MCP SERVER'" >&2; exit 2 ;;
+  *) echo "Usage: mcp.sh list|validate|add NAME COMMAND JSON_ARGS|tools NAME|call NAME TOOL JSON_ARGS CONFIRM|remove NAME 'REMOVE MCP SERVER'" >&2; exit 2 ;;
 esac

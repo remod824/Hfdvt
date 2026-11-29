@@ -152,4 +152,5 @@ fi
 test ! -e "$TMP/linked-home/outside/api-collections"
 test ! -e "$TMP/linked-home/outside/api-history.tsv"
 test ! -e "$TMP/linked-home/outside/servers"
-echo "API request/history/collections/query and preview-manager smoke tests passed."
+bash "$ROOT/scripts/test-git-recovery.sh"
+echo "API request/history/collections/query, preview-manager and Git recovery smoke tests passed."

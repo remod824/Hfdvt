@@ -3,7 +3,7 @@
   "publisher": "nexadev",
   "version": "0.1.0",
   "displayName": "NexaDev MCP Registry",
-  "description": "Manage project-local stdio MCP server entries in .mcp.json; adding an entry does not launch it from NexaDev.",
+  "description": "Manage project-local stdio MCP servers and explicitly approved one-shot tool calls.",
   "license": "AGPL-3.0",
   "engines": {
     "easyide": "^0.3.0"
@@ -31,6 +31,16 @@
       {
         "command": "nexadev.mcp.remove",
         "title": "Remove MCP Server",
+        "category": "NexaDev MCP"
+      },
+      {
+        "command": "nexadev.mcp.tools",
+        "title": "Discover MCP Tools",
+        "category": "NexaDev MCP"
+      },
+      {
+        "command": "nexadev.mcp.call",
+        "title": "Call an MCP Tool (Approval Required)",
         "category": "NexaDev MCP"
       }
     ]
@@ -122,6 +132,69 @@
             "cwd": "${workspaceFolder}",
             "output": "capture",
             "timeoutSec": 20
+          }
+        ]
+      },
+      "nexadev.mcp.tools": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Configured stdio MCP server name"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/mcp.sh",
+              "tools",
+              "${input:name}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 30
+          }
+        ]
+      },
+      "nexadev.mcp.call": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Configured stdio MCP server name"
+          },
+          {
+            "type": "showInputBox",
+            "id": "tool",
+            "prompt": "Exact tool name returned by Discover MCP Tools"
+          },
+          {
+            "type": "showInputBox",
+            "id": "args",
+            "prompt": "Tool arguments as a JSON object",
+            "value": "{}"
+          },
+          {
+            "type": "showInputBox",
+            "id": "confirm",
+            "prompt": "Type CALL MCP TOOL to execute this one tool"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/mcp.sh",
+              "call",
+              "${input:name}",
+              "${input:tool}",
+              "${input:args}",
+              "${input:confirm}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 30
           }
         ]
       }
