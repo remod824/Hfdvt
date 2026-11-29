@@ -32,6 +32,16 @@
         "command": "nexadev.deploy.cloudflareProduction",
         "title": "Deploy Cloudflare Pages production",
         "category": "NexaDev Deploy"
+      },
+      {
+        "command": "nexadev.deploy.history",
+        "title": "Show Deployment Logs",
+        "category": "NexaDev Deploy"
+      },
+      {
+        "command": "nexadev.deploy.exportLog",
+        "title": "Export Latest Sanitized Deployment Log",
+        "category": "NexaDev Deploy"
       }
     ]
   },
@@ -188,6 +198,40 @@
             "cwd": "${workspaceFolder}",
             "output": "capture",
             "timeoutSec": 900
+          }
+        ]
+      },
+      "nexadev.deploy.history": {
+        "type": "sandboxExec",
+        "command": [
+          "python3",
+          "${extensionPath}/bin/deploy_runner.py",
+          "list"
+        ],
+        "cwd": "${workspaceFolder}",
+        "output": "capture",
+        "timeoutSec": 15
+      },
+      "nexadev.deploy.exportLog": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "path",
+            "prompt": "Workspace-relative destination for the latest sanitized deployment log",
+            "value": "deploy.log"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "python3",
+              "${extensionPath}/bin/deploy_runner.py",
+              "export-last",
+              "${input:path}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
           }
         ]
       }

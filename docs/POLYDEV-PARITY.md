@@ -92,7 +92,8 @@ automated tests, and device-level verification exist.
 - [x] Initial Vercel preview/production and Cloudflare Pages preview/production CLI commands with exact typed confirmation and workspace-bounded output directories
 - [ ] Android Keystore-backed provider credentials; current CLI auth state remains in the Linux home directory
 - [ ] Live deployment tests, project linking, secret handling and preview/production environment verification
-- [ ] Export static build and deployment logs
+- [x] Export sanitized deployment logs with bounded retention, known-token/authorization redaction and workspace-relative export.
+- [ ] Export static build artifacts.
 - [ ] Android APK/AAB export guidance or build pipeline with signing kept user-controlled
 
 ### 7. Extensibility and quality

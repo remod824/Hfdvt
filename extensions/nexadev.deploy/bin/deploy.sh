@@ -24,8 +24,8 @@ case "$provider:$mode" in
     command -v npx >/dev/null 2>&1 || { echo "Node.js/npm is required." >&2; exit 4; }
     [ -n "${VERCEL_TOKEN:-}" ] || { echo "VERCEL_TOKEN is required; configure it in the host's protected environment settings. Interactive CLI login is disabled." >&2; exit 5; }
     case "$mode" in
-      preview) echo "Deploying $directory to a Vercel preview environment..."; VERCEL_TOKEN="$VERCEL_TOKEN" npx --yes vercel deploy --yes "$directory" ;;
-      production) echo "Deploying $directory to Vercel production..."; VERCEL_TOKEN="$VERCEL_TOKEN" npx --yes vercel deploy --prod --yes "$directory" ;;
+      preview) echo "Deploying $directory to a Vercel preview environment..."; python3 "$(dirname "$0")/deploy_runner.py" run -- npx --yes vercel deploy --yes "$directory" ;;
+      production) echo "Deploying $directory to Vercel production..."; python3 "$(dirname "$0")/deploy_runner.py" run -- npx --yes vercel deploy --prod --yes "$directory" ;;
     esac
     ;;
   cloudflare:preview|cloudflare:production)
@@ -35,7 +35,7 @@ case "$provider:$mode" in
     case "$project" in ""|*[!A-Za-z0-9_-]*) echo "Invalid Cloudflare Pages project name." >&2; exit 2 ;; esac
     case "$branch" in ""|*[!A-Za-z0-9._/-]*|/*|*..*) echo "Invalid branch name." >&2; exit 2 ;; esac
     echo "Deploying $directory to Cloudflare Pages project $project on branch $branch..."
-    CLOUDFLARE_API_TOKEN="$CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$CLOUDFLARE_ACCOUNT_ID" npx --yes wrangler pages deploy "$directory" --project-name "$project" --branch "$branch" --commit-dirty=true
+    python3 "$(dirname "$0")/deploy_runner.py" run -- npx --yes wrangler pages deploy "$directory" --project-name "$project" --branch "$branch" --commit-dirty=true
     ;;
   *) echo "Unsupported deployment provider or mode." >&2; exit 2 ;;
 esac

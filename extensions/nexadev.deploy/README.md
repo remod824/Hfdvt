@@ -17,7 +17,7 @@ Every action asks for an exact confirmation phrase before invoking a deployment 
 - This extension never asks for, embeds, or writes access tokens into project files.
 - CLI authentication state is managed by those third-party CLIs inside the Linux home directory; it is not currently protected by Android Keystore. Do not use this on a shared or untrusted Linux environment.
 - Vercel must already be linked to the intended project. Cloudflare Pages project must already exist and the chosen production branch must match its configured production branch.
-- The extension does not create projects, manage secrets, configure build settings, or verify deployed application behavior.
+- Deployment output is streamed to the command UI and also saved as a bounded, mode-0600 log with known provider tokens and common authorization headers redacted. Keep the last 10 logs; list or export the latest sanitized log from the Deploy commands.\n- The extension does not create projects, manage secrets, configure build settings, or verify deployed application behavior.
 - Treat this as an initial CLI integration, not a fully managed deployment platform. Encrypted credential profiles and deployment/device acceptance tests remain open.
 
 

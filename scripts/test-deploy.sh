@@ -13,9 +13,12 @@ case "$*" in
   *"$VERCEL_TOKEN"*) echo "Vercel token leaked into argv" >&2; exit 91 ;;
   *"$CLOUDFLARE_API_TOKEN"*) echo "Cloudflare token leaked into argv" >&2; exit 92 ;;
 esac
+printf 'Authorization: Bearer %s\nVERCEL_TOKEN=%s\nCLOUDFLARE_API_TOKEN=%s\n' "${VERCEL_TOKEN:-}" "${VERCEL_TOKEN:-}" "${CLOUDFLARE_API_TOKEN:-}"
 [ "${CLOUDFLARE_ACCOUNT_ID:-}" != "test-account" ] || :
 SH
 chmod +x "$TMP/fakebin/npx"
+export HOME="$TMP/home"
+mkdir -p "$HOME"
 export DEPLOY_LOG="$TMP/npx.log"
 export VERCEL_TOKEN="test-vercel-token"
 export CLOUDFLARE_API_TOKEN="test-cloudflare-token"
@@ -51,4 +54,14 @@ ln -s "$TMP" "$TMP/workspace/escape"
 if sh "$DEPLOY" vercel preview escape "" "" "DEPLOY PREVIEW" >/dev/null 2>&1; then
   echo "symlink escape was accepted" >&2; exit 1
 fi
-echo "Deployment confirmation, provider commands, token argv protection and workspace-boundary tests passed."
+python3 -m py_compile "$ROOT/extensions/nexadev.deploy/bin/deploy_runner.py"
+sh "$DEPLOY" vercel preview dist "" "" "DEPLOY PREVIEW" > "$TMP/redaction"
+grep -q 'Authorization: Bearer \[REDACTED\]' "$TMP/redaction"
+if grep -R -E "test-vercel-token|test-cloudflare-token" "$HOME/.nexadev/deploy-logs"; then
+  echo "Deployment token leaked into saved logs" >&2
+  exit 1
+fi
+python3 "$ROOT/extensions/nexadev.deploy/bin/deploy_runner.py" list | grep -q 'deploy-'
+python3 "$ROOT/extensions/nexadev.deploy/bin/deploy_runner.py" export-last exported-deploy.log
+grep -q '\[REDACTED\]' exported-deploy.log
+echo "Deployment confirmation, token argv protection, redacted log retention/export and workspace-boundary tests passed."
