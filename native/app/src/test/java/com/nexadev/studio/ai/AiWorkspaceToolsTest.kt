@@ -126,4 +126,23 @@ class AiWorkspaceToolsTest {
             assertEquals("before", file.readText())
         } finally { root.deleteRecursively() }
     }
+
+    @Test fun projectInventoryIsBoundedAndExcludesSecretsAndGeneratedDirectories() {
+        val root = Files.createTempDirectory("nexadev-workspace").toFile()
+        try {
+            root.resolve("src").mkdirs()
+            root.resolve("src/Main.kt").writeText("fun main() = Unit")
+            root.resolve(".env").writeText("TOKEN=do-not-list")
+            root.resolve("src/service-token.txt").writeText("do-not-list")
+            root.resolve("build").mkdirs()
+            root.resolve("build/generated.kt").writeText("generated")
+            val tools = AiWorkspaceTools(root)
+            val files = tools.listProjectFiles(1)
+            assertEquals(1, files.size)
+            assertEquals("src/Main.kt", files.single().path)
+            assertTrue(tools.listProjectFiles(100).none { it.path.contains("token", ignoreCase = true) || it.path.startsWith("build/") })
+            assertThrows(IllegalArgumentException::class.java) { tools.listProjectFiles(0) }
+        } finally { root.deleteRecursively() }
+    }
+
 }
