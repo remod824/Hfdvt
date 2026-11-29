@@ -156,14 +156,24 @@ def main(args):
             fail("Saved request not found.")
         item = items[name]
         request = Path(__file__).with_name("request.sh")
-        try:
-            result = subprocess.run(
-                ["sh", str(request), item["method"], item["url"], headers, body, query],
-                text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=75,
-                check=False,
-            )
-        except subprocess.TimeoutExpired:
-            fail("API request exceeded 75 seconds.", 124)
+        # Never put runtime credentials, query values or bodies in the child argv.
+        # The private directory is mode 0700 and each input file is mode 0600.
+        with tempfile.TemporaryDirectory(prefix="nexadev-api-input-") as private_dir:
+            private = Path(private_dir)
+            os.chmod(private, 0o700)
+            for key, value in (("headers", headers), ("query", query), ("body", body)):
+                target = private / key
+                fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                    stream.write(value)
+            try:
+                result = subprocess.run(
+                    ["sh", str(request), item["method"], item["url"], "", "", "", "--input-files", str(private)],
+                    text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=75,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                fail("API request exceeded 75 seconds.", 124)
         sys.stdout.write(result.stdout)
         if result.stderr:
             sys.stderr.write(result.stderr)

@@ -6,6 +6,18 @@ url=${2:-}
 headers=${3:-}
 body=${4:-}
 query=${5:-}
+if [ "${6:-}" = "--input-files" ]; then
+  input_dir=${7:-}
+  [ -d "$input_dir" ] && [ ! -L "$input_dir" ] || { echo "Invalid private request input directory." >&2; exit 2; }
+  for input_name in headers query body; do
+    input_path="$input_dir/$input_name"
+    [ -f "$input_path" ] && [ ! -L "$input_path" ] || { echo "Missing private request input." >&2; exit 2; }
+    chmod 600 "$input_path"
+  done
+  headers=$(cat "$input_dir/headers")
+  query=$(cat "$input_dir/query")
+  body=$(cat "$input_dir/body")
+fi
 state_dir="${HOME:-/tmp}/.nexadev"
 history_file="$state_dir/api-history.tsv"
 umask 077

@@ -5,7 +5,7 @@ An opt-in HTTP client that runs inside the active project environment.
 - Supports GET, POST, PUT, PATCH, DELETE and HEAD.
 - Accepts an HTTP(S) URL, multiple request headers (one per line), query parameters (one `name=value` per line), and an optional text/JSON body.
 - Validates method, URL, header names and query parameter names; rejects control-character/header-injection attempts.
-- Sends request headers and body through a private temporary curl config/body file rather than curl command-line arguments. Temporary files are removed on exit.
+- Saved-collection execution passes runtime headers, query values and bodies to its child through mode-0600 files in a mode-0700 temporary directory, never child argv; curl receives them through a private config/body file. Temporary files are removed on exit. The initial direct-send UI action still uses the extension host's input interpolation and needs a host-supported stdin/secret-input API to eliminate argv exposure there.
 - Shows HTTP status, elapsed time, response headers and up to 200 KB of the response body; valid JSON is pretty-printed when Python is available.
 - Set-Cookie response values are redacted. Request headers, query values and bodies are never written to history.
 - Local history stores only timestamp, method, query-free URL, status and elapsed time under `~/.nexadev/api-history.tsv`; commands are available to show and clear it.
