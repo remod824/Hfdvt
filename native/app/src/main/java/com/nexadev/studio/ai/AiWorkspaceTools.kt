@@ -51,7 +51,7 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null, indexSt
 
     /** Bounded project inventory for agent orientation, served from the persistent index. */
     @Synchronized fun listProjectFiles(maxFiles: Int = 300): List<ProjectFile> {
-        require(maxFiles in 1..1000)
+        require(maxFiles in 1..MAX_SCANNED_FILES)
         runCatching { refreshProjectIndex() }
         return projectIndex.take(maxFiles)
     }
@@ -233,8 +233,8 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null, indexSt
         require(content.toByteArray(Charsets.UTF_8).contentEquals(bytes)) { "Only UTF-8 text files can be moved by the AI agent" }
         val id = UUID.randomUUID().toString()
         staged[id] = Change(destination, null, bytes, null, source, bytes, sha256(bytes))
-        val preview = "--- $sourcePath\\n+++ $destinationPath\\n" +
-            content.lines().take(80).joinToString("\\n").take(MAX_DIFF_CHARS)
+        val preview = "--- $sourcePath\n+++ $destinationPath\n" +
+            content.lines().take(80).joinToString("\n").take(MAX_DIFF_CHARS)
         return ProposedChange(id, "$sourcePath → $destinationPath", true, preview)
     }
 
