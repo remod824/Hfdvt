@@ -260,7 +260,7 @@ for import_line in (
     "import androidx.compose.material3.Text",
     "import androidx.compose.ui.unit.dp",
 ):
-    if import_line not in screen_text:
+    if import_line not in screen_text.splitlines():
         screen_text = screen_text.replace("import androidx.compose.foundation.background", import_line + "\nimport androidx.compose.foundation.background", 1)
 old_signature = """    onCloseProject: () -> Unit,
     modifier: Modifier = Modifier,"""
