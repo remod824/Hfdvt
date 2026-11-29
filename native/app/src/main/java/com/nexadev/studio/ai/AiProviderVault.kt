@@ -54,6 +54,9 @@ class AiProviderVault(context: Context) {
     private data class Entry(val id: String, val name: String, val baseUrl: String, val apiKey: String)
 
     private fun readAll(): List<Entry> {
+        require(!Files.isSymbolicLink(file.toPath())) {
+            "Saved AI provider vault must not be a symbolic link"
+        }
         if (!file.exists()) return emptyList()
         require(file.isFile && file.length() in (IV_BYTES + 1).toLong()..MAX_VAULT_BYTES.toLong()) {
             "Saved AI provider vault has an invalid size; refusing to overwrite it"
@@ -101,12 +104,22 @@ class AiProviderVault(context: Context) {
         require(payload.size <= MAX_VAULT_BYTES - IV_BYTES) { "AI provider vault is too large" }
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
         val encrypted = cipher.iv + cipher.doFinal(payload)
-        val temp = File(file.parentFile, "${file.name}.tmp")
-        temp.writeBytes(encrypted)
+        require(!Files.isSymbolicLink(file.toPath())) {
+            "Saved AI provider vault must not be a symbolic link"
+        }
+        val parent = requireNotNull(file.parentFile)
+        val temp = Files.createTempFile(parent.toPath(), "${file.name}.", ".tmp").toFile()
         try {
-            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } catch (_: Exception) {
-            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            temp.writeBytes(encrypted)
+            temp.setReadable(false, false)
+            temp.setWritable(false, false)
+            temp.setReadable(true, true)
+            temp.setWritable(true, true)
+            try {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), file.toPath())
+            }
         } finally {
             temp.delete()
         }
