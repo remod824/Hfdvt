@@ -47,11 +47,14 @@ assert d["otherSetting"] is True
 assert d["mcpServers"] == {}
 PY
 cat > fake_mcp_server.py <<'PY'
-import json, sys
+import json, sys, subprocess
 for line in sys.stdin:
     msg=json.loads(line)
     method=msg.get("method")
     if method=="initialize":
+        # A helper must not outlive the one-shot MCP client session.
+        subprocess.Popen([sys.executable, "-c",
+            "import time,pathlib; time.sleep(2); pathlib.Path('mcp-child-marker').write_text('orphan')"])
         result={"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"fake-test","version":"1"}}
     elif method=="tools/list":
         result={"tools":[{"name":"echo","description":"Returns supplied text","inputSchema":{"type":"object"}}]}
@@ -67,6 +70,11 @@ PY
 sh "$MCP" add fake python3 '["fake_mcp_server.py"]' >/dev/null
 sh "$MCP" tools fake > "$TMP/tools"
 grep -q '"name": "echo"' "$TMP/tools"
+sleep 3
+if [ -e mcp-child-marker ]; then
+  echo "MCP child process survived session shutdown" >&2
+  exit 1
+fi
 if sh "$MCP" call fake echo '{"text":"blocked"}' "CALL MCP TOOL" >/dev/null 2>&1; then
   echo "MCP tool call bypassed the explicit tool grant" >&2
   exit 1
