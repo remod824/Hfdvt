@@ -130,11 +130,12 @@ class AiProviderClientTest {
                         val contentLength = Regex("(?im)^Content-Length:\\s*(\\d+)")
                             .find(headerText)?.groupValues?.get(1)?.toInt() ?: 0
                         repeat(contentLength) { if (input.read() < 0) error("Incomplete second request body") }
-                        val body = "data: {\\"choices\\":[{\\"delta\\":{\\"content\\":\\"second-ok\\"}}]}\\n data: [DONE]\\n"
-                            .replace("\\n ", "\\n")
+                        val body = """data: {"choices":[{"delta":{"content":"second-ok"}}]}
+data: [DONE]
+"""
                         val bytes = body.toByteArray(Charsets.UTF_8)
                         socket.getOutputStream().apply {
-                            write(("HTTP/1.1 200 OK\\r\\nContent-Type: text/event-stream\\r\\nContent-Length: ${bytes.size}\\r\\nConnection: close\\r\\n\\r\\n").toByteArray())
+                            write(("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n").toByteArray())
                             write(bytes)
                             flush()
                         }
