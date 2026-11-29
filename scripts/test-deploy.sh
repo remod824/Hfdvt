@@ -57,7 +57,7 @@ fi
 python3 -m py_compile "$ROOT/extensions/nexadev.deploy/bin/deploy_runner.py"
 sh "$DEPLOY" vercel preview dist "" "" "DEPLOY PREVIEW" > "$TMP/redaction"
 grep -q 'Authorization: Bearer \[REDACTED\]' "$TMP/redaction"
-if grep -R -E "test-vercel-token|test-cloudflare-token" "$HOME/.nexadev/deploy-logs"; then
+if grep -R "test-vercel-token\|test-cloudflare-token" "$HOME/.nexadev/deploy-logs"; then
   echo "Deployment token leaked into saved logs" >&2
   exit 1
 fi

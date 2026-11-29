@@ -120,7 +120,7 @@ def export_last(destination):
         parent.relative_to(root)
     except ValueError:
         fail("Export path resolves outside the workspace")
-    if not parent.is_dir() or target.exists() or target.is_symlink() or target.parent.is_symlink():
+    if target.exists() or target.is_symlink() or target.parent.is_symlink():
         fail("Export target already exists or uses a symbolic link")
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as output, logs[0].open("rb") as source:
