@@ -29,7 +29,7 @@ class AiWorkspaceTools(workspace: File) {
         val results = mutableListOf<ProjectFile>()
         root.walkTopDown().onEnter { directory ->
             directory == root || (!directory.isHidden && directory.name !in IGNORED_DIRS)
-        }.filter { it.isFile && !it.isHidden && !Files.isSymbolicLink(it.toPath()) &&
+        }.take(MAX_SCANNED_FILES).filter { it.isFile && !it.isHidden && !Files.isSymbolicLink(it.toPath()) &&
                 it.canonicalFile.path.startsWith(root.path + File.separator) &&
                 !isSensitive(it.name) && it.length() <= MAX_FILE_BYTES }
             .sortedBy { it.relativeTo(root).invariantSeparatorsPath.lowercase() }
@@ -74,7 +74,7 @@ class AiWorkspaceTools(workspace: File) {
         var scannedBytes = 0L
         root.walkTopDown().onEnter { directory ->
             directory == root || (!directory.isHidden && directory.name !in IGNORED_DIRS)
-        }.filter { it.isFile && !it.isHidden && !Files.isSymbolicLink(it.toPath()) &&
+        }.take(MAX_SCANNED_FILES).filter { it.isFile && !it.isHidden && !Files.isSymbolicLink(it.toPath()) &&
                 it.canonicalFile.path.startsWith(root.path + File.separator) &&
                 !isSensitive(it.name) && it.length() <= MAX_FILE_BYTES }
             .forEach { file ->
