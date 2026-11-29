@@ -79,6 +79,20 @@ if sh "$SKILLS" import project "$TMP/evil.zip" >/dev/null 2>&1; then
 fi
 test ! -e "$TMP/escaped"
 
+# Archive input/output symlinks must never redirect import or export.
+printf 'untouched archive target' > "$TMP/archive-target"
+ln -s "$TMP/archive-target" "$TMP/archive-link.zip"
+if sh "$SKILLS" export project review-pr "$TMP/archive-link.zip" >/dev/null 2>&1; then
+  echo "Skill export followed a symlinked archive destination" >&2
+  exit 1
+fi
+[ "$(cat "$TMP/archive-target")" = "untouched archive target" ]
+ln -s "$TMP/review-pr.zip" "$TMP/import-link.zip"
+if sh "$SKILLS" import project "$TMP/import-link.zip" >/dev/null 2>&1; then
+  echo "Skill import followed a symlinked archive source" >&2
+  exit 1
+fi
+
 sh "$SKILLS" remove project review-pr "REMOVE SKILL" >/dev/null
 sh "$SKILLS" remove user shared-rules "REMOVE SKILL" >/dev/null
 rm -rf .claude
