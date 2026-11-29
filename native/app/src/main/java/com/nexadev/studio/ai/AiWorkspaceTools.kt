@@ -365,7 +365,7 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null) {
         const val MAX_LINE_CHARS = 1000
         const val MAX_DIFF_CHARS = 64 * 1024
         val HASH = Regex("[a-f0-9]{64}")
-        val IGNORED_DIRS = setOf(".git", ".ssh", ".npm", ".gradle", "node_modules", "build", ".idea", ".aws", ".azure", ".config", ".docker", ".gnupg")
+        val IGNORED_DIRS = setOf(".git", ".ssh", ".npm", ".gradle", "node_modules", "build", ".idea", ".aws", ".azure", ".config", ".docker", ".gnupg", "keys", "certs", "certificates", "private")
         val BLOCKED_DIRS = IGNORED_DIRS
         val SENSITIVE_NAMES = setOf("id_rsa", "id_ed25519", "credentials", "credentials.json",
             "secrets.json", "local.properties", ".npmrc", ".pypirc", "gradle.properties",

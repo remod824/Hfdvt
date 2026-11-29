@@ -267,8 +267,7 @@ for import_line in (
     "import androidx.compose.foundation.layout.Row",
     "import dev.easyide.sandbox.LinuxEnvironment",
     "import java.io.File",
-    "import androidx.compose.material3.FloatingActionButton",
-    "import androidx.compose.material3.Text",
+    "import dev.easyide.app.ui.kit.KitButton",
     "import androidx.compose.ui.unit.dp",
 ):
     if import_line not in screen_text.splitlines():
@@ -296,8 +295,8 @@ if "AiChatPanel(" not in screen_text:
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            FloatingActionButton(onClick = { aiChatOpen = true }) { Text("AI") }
-            FloatingActionButton(onClick = { previewOpen = true }) { Text("Web") }
+            KitButton("AI", onClick = { aiChatOpen = true })
+            KitButton("Web", onClick = { previewOpen = true })
         }
         if (aiChatOpen) {
             AiChatPanel(
@@ -333,6 +332,18 @@ if marker in nav_text:
 elif "aiProviderVault = container.aiProviderVault" not in nav_text:
     raise SystemExit("Could not wire AI dependencies into the workspace navigation route.")
 nav.write_text(nav_text)
+
+# Add a JVM org.json implementation for local unit tests. Android's mockable
+# platform stubs throw "Method ... not mocked" when AI transport tests parse JSON.
+app_build = APP / "build.gradle.kts"
+app_build_text = app_build.read_text()
+json_test_dependency = '    testImplementation("org.json:json:20240303")'
+if json_test_dependency not in app_build_text:
+    marker = "    testImplementation(libs.junit)"
+    if marker not in app_build_text:
+        raise SystemExit("Could not locate app unit-test dependencies for org.json.")
+    app_build_text = app_build_text.replace(marker, marker + "\n" + json_test_dependency, 1)
+    app_build.write_text(app_build_text)
 
 print("NexaDev branding, integrated AI chat, project templates and acceptance tests applied.")
 PY
