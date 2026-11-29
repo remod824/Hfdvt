@@ -46,4 +46,42 @@ d=json.load(open(".mcp.json"))
 assert d["otherSetting"] is True
 assert d["mcpServers"] == {}
 PY
-echo "MCP registry smoke tests passed."
+cat > fake_mcp_server.py <<'PY'
+import json, sys
+for line in sys.stdin:
+    msg=json.loads(line)
+    method=msg.get("method")
+    if method=="initialize":
+        result={"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"fake-test","version":"1"}}
+    elif method=="tools/list":
+        result={"tools":[{"name":"echo","description":"Returns supplied text","inputSchema":{"type":"object"}}]}
+    elif method=="tools/call":
+        result={"content":[{"type":"text","text":msg["params"]["arguments"].get("text","")}]}
+    elif method=="notifications/initialized":
+        continue
+    else:
+        result={}
+    if "id" in msg:
+        print(json.dumps({"jsonrpc":"2.0","id":msg["id"],"result":result}),flush=True)
+PY
+sh "$MCP" add fake python3 '["fake_mcp_server.py"]' >/dev/null
+sh "$MCP" tools fake > "$TMP/tools"
+grep -q '"name": "echo"' "$TMP/tools"
+if sh "$MCP" call fake echo '{"text":"blocked"}' "CALL MCP TOOL" >/dev/null 2>&1; then
+  echo "MCP tool call bypassed the explicit tool grant" >&2
+  exit 1
+fi
+sh "$MCP" allow fake echo | grep -q 'Granted MCP tool'
+if sh "$MCP" call fake echo '{"text":"nope"}' WRONG >/dev/null 2>&1; then
+  echo "MCP tool call accepted missing per-call confirmation" >&2
+  exit 1
+fi
+sh "$MCP" call fake echo '{"text":"approved-output"}' "CALL MCP TOOL" > "$TMP/call"
+grep -q 'approved-output' "$TMP/call"
+sh "$MCP" deny fake echo "REMOVE MCP TOOL GRANT" | grep -q 'Revoked MCP tool grant'
+if sh "$MCP" call fake echo '{"text":"revoked"}' "CALL MCP TOOL" >/dev/null 2>&1; then
+  echo "MCP tool call succeeded after grant revocation" >&2
+  exit 1
+fi
+sh "$MCP" remove fake "REMOVE MCP SERVER" >/dev/null
+echo "MCP registry and approved stdio runtime smoke tests passed."

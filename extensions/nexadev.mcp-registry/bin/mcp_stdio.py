@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Explicit one-shot MCP stdio client; configured servers are never launched automatically."""
-import json, os, selectors, subprocess, sys, time
+import json, os, selectors, subprocess, sys, time, tempfile
 from pathlib import Path
 
 MAX_LINE = 1024 * 1024
@@ -26,6 +26,9 @@ def load_server(config_path, name):
         fail("MCP args must be an array of at most 64 strings")
     if sum(map(len, args)) > 8192:
         fail("MCP args exceed the size limit")
+    allowed = entry.get("allowedTools", [])
+    if not isinstance(allowed, list) or len(allowed) > MAX_TOOLS or not all(isinstance(x, str) for x in allowed):
+        fail("MCP allowedTools must be an array of tool names")
     return [command, *args]
 
 class StdioSession:
@@ -168,14 +171,67 @@ def call_action(session, info, tool_name, raw_arguments):
         fail("MCP tool response exceeds the size limit")
     print(output)
 
+def update_tool_grants(config_path, name, tool_name, allow):
+    path = Path(config_path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        entry = data["mcpServers"][name]
+    except Exception as exc:
+        fail(f"Cannot update MCP tool grants: {exc}")
+    if not isinstance(entry, dict) or entry.get("type", "stdio") != "stdio":
+        fail("Selected entry is not a stdio MCP server")
+    current = entry.get("allowedTools", [])
+    if not isinstance(current, list) or not all(isinstance(x, str) for x in current):
+        fail("MCP allowedTools configuration is invalid")
+    grants = set(current)
+    if allow:
+        grants.add(tool_name)
+    else:
+        grants.discard(tool_name)
+    entry["allowedTools"] = sorted(grants)
+    fd, temp_name = tempfile.mkstemp(prefix=".mcp-grants-", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(data, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+        os.chmod(temp_name, 0o600)
+        os.replace(temp_name, path)
+    except Exception:
+        try: os.unlink(temp_name)
+        except OSError: pass
+        raise
+
+def verify_tool_exists(session, tool_name):
+    result = session.request("tools/list", {})
+    tools = result.get("tools", []) if isinstance(result, dict) else []
+    if not any(isinstance(item, dict) and item.get("name") == tool_name for item in tools):
+        fail("Selected tool is not exposed by this server")
+
 def main():
     if len(sys.argv) < 4:
         fail("Usage: mcp_stdio.py tools CONFIG SERVER | call CONFIG SERVER TOOL JSON_ARGS")
     action, config, name = sys.argv[1:4]
     if action == "tools":
         with_server(config, name, tools_action)
+    elif action == "allow" and len(sys.argv) == 5:
+        tool = sys.argv[4]
+        with_server(config, name, lambda s, i: verify_tool_exists(s, tool))
+        update_tool_grants(config, name, tool, True)
+        print(f"Granted MCP tool '{tool}' for explicit per-call approval.")
+    elif action == "deny" and len(sys.argv) == 5:
+        tool = sys.argv[4]
+        update_tool_grants(config, name, tool, False)
+        print(f"Revoked MCP tool grant '{tool}'.")
     elif action == "call" and len(sys.argv) == 6:
-        with_server(config, name, lambda s, i: call_action(s, i, sys.argv[4], sys.argv[5]))
+        tool = sys.argv[4]
+        try:
+            entry = json.loads(Path(config).read_text(encoding="utf-8"))["mcpServers"][name]
+            allowed = entry.get("allowedTools", [])
+        except Exception as exc:
+            fail(f"Cannot read MCP tool grants: {exc}")
+        if tool not in allowed:
+            fail("Tool is not allowlisted. Grant it explicitly before calling.")
+        with_server(config, name, lambda s, i: call_action(s, i, tool, sys.argv[5]))
     else:
         fail("Invalid MCP runtime arguments")
 

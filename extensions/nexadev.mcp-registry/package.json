@@ -3,7 +3,7 @@
   "publisher": "nexadev",
   "version": "0.1.0",
   "displayName": "NexaDev MCP Registry",
-  "description": "Manage project-local stdio MCP servers and explicitly approved one-shot tool calls.",
+  "description": "Manage stdio MCP servers with explicit per-tool grants and per-call approval.",
   "license": "AGPL-3.0",
   "engines": {
     "easyide": "^0.3.0"
@@ -41,6 +41,16 @@
       {
         "command": "nexadev.mcp.call",
         "title": "Call an MCP Tool (Approval Required)",
+        "category": "NexaDev MCP"
+      },
+      {
+        "command": "nexadev.mcp.allowTool",
+        "title": "Grant MCP Tool Access",
+        "category": "NexaDev MCP"
+      },
+      {
+        "command": "nexadev.mcp.denyTool",
+        "title": "Revoke MCP Tool Access",
         "category": "NexaDev MCP"
       }
     ]
@@ -195,6 +205,68 @@
             "cwd": "${workspaceFolder}",
             "output": "capture",
             "timeoutSec": 30
+          }
+        ]
+      },
+      "nexadev.mcp.allowTool": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Configured stdio MCP server name"
+          },
+          {
+            "type": "showInputBox",
+            "id": "tool",
+            "prompt": "Exact tool name returned by Discover MCP Tools"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/mcp.sh",
+              "allow",
+              "${input:name}",
+              "${input:tool}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 30
+          }
+        ]
+      },
+      "nexadev.mcp.denyTool": {
+        "type": "sequence",
+        "steps": [
+          {
+            "type": "showInputBox",
+            "id": "name",
+            "prompt": "Configured stdio MCP server name"
+          },
+          {
+            "type": "showInputBox",
+            "id": "tool",
+            "prompt": "Exact tool name to revoke"
+          },
+          {
+            "type": "showInputBox",
+            "id": "confirm",
+            "prompt": "Type REMOVE MCP TOOL GRANT to revoke this tool"
+          },
+          {
+            "type": "sandboxExec",
+            "command": [
+              "sh",
+              "${extensionPath}/bin/mcp.sh",
+              "deny",
+              "${input:name}",
+              "${input:tool}",
+              "${input:confirm}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "output": "capture",
+            "timeoutSec": 20
           }
         ]
       }

@@ -98,7 +98,8 @@ automated tests, and device-level verification exist.
 ### 7. Extensibility and quality
 - [x] Project MCP server configuration registry with validation and explicit add/remove controls
 - [x] One-shot stdio MCP transport with JSON-RPC initialization, tool discovery and an exact per-call confirmation; commands run without a shell and are started only by explicit user action.
-- [ ] Persistent MCP sessions, AI-agent integration, runtime allowlists, OAuth/secret storage and device-level validation
+- [x] Per-tool MCP allowlist grants/revocation in `.mcp.json`, plus a separate exact confirmation for every tool call.
+- [ ] Persistent MCP sessions, AI-agent integration, OAuth/secret storage and device-level validation
 - [x] Project-level AGENTS.md and Claude Code Skill starter with reviewable safety instructions
 - [x] Initial native Skills Manager extension with project/user scope, create/list/validate/remove and semver metadata
 - [x] Skill ZIP import/export with archive traversal/symlink/size checks; explicit snapshots and confirmation-gated rollback

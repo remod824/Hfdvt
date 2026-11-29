@@ -94,6 +94,19 @@ PY
     python_tool
     python3 "$(dirname "$0")/mcp_stdio.py" tools "$file" "$name"
     ;;
+  allow)
+    name=${2:-}; tool=${3:-}
+    valid_name "$name" && [ -n "$tool" ] || { echo "Server and tool names are required." >&2; exit 2; }
+    python_tool
+    python3 "$(dirname "$0")/mcp_stdio.py" allow "$file" "$name" "$tool"
+    ;;
+  deny)
+    name=${2:-}; tool=${3:-}; confirm=${4:-}
+    valid_name "$name" && [ -n "$tool" ] || { echo "Server and tool names are required." >&2; exit 2; }
+    [ "$confirm" = "REMOVE MCP TOOL GRANT" ] || { echo "Grant removal confirmation did not match." >&2; exit 2; }
+    python_tool
+    python3 "$(dirname "$0")/mcp_stdio.py" deny "$file" "$name" "$tool"
+    ;;
   call)
     name=${2:-}; tool=${3:-}; args=${4:-}; confirm=${5:-}
     valid_name "$name" || { echo "Invalid MCP server name." >&2; exit 2; }
@@ -128,5 +141,5 @@ except Exception:
 print(f"Removed MCP server '{name}'.")
 PY
     ;;
-  *) echo "Usage: mcp.sh list|validate|add NAME COMMAND JSON_ARGS|tools NAME|call NAME TOOL JSON_ARGS CONFIRM|remove NAME 'REMOVE MCP SERVER'" >&2; exit 2 ;;
+  *) echo "Usage: mcp.sh list|validate|add NAME COMMAND JSON_ARGS|tools NAME|allow NAME TOOL|deny NAME TOOL CONFIRM|call NAME TOOL JSON_ARGS CONFIRM|remove NAME 'REMOVE MCP SERVER'" >&2; exit 2 ;;
 esac
