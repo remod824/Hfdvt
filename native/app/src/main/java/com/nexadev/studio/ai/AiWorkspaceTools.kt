@@ -21,6 +21,26 @@ class AiWorkspaceTools(workspace: File) {
 
     data class SearchMatch(val path: String, val line: Int, val text: String)
 
+    data class ProjectFile(val path: String, val sizeBytes: Long, val extension: String)
+
+    /** Bounded project inventory for agent orientation; never includes secrets or generated trees. */
+    @Synchronized fun listProjectFiles(maxFiles: Int = 300): List<ProjectFile> {
+        require(maxFiles in 1..1000)
+        val results = mutableListOf<ProjectFile>()
+        root.walkTopDown().onEnter { directory ->
+            directory == root || (!directory.isHidden && directory.name !in IGNORED_DIRS)
+        }.filter { it.isFile && !it.isHidden && !Files.isSymbolicLink(it.toPath()) &&
+                it.canonicalFile.path.startsWith(root.path + File.separator) &&
+                !isSensitive(it.name) && it.length() <= MAX_FILE_BYTES }
+            .sortedBy { it.relativeTo(root).invariantSeparatorsPath.lowercase() }
+            .take(maxFiles)
+            .forEach { file ->
+                val relative = file.relativeTo(root).invariantSeparatorsPath
+                results += ProjectFile(relative, file.length(), file.extension.lowercase())
+            }
+        return results
+    }
+
     private data class Change(
         val file: File,
         val before: ByteArray?,
