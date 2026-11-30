@@ -477,7 +477,8 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null, indexSt
         val newLines = after.lines()
         val context = 3
         // Bound quadratic LCS memory. Very large edits retain a compact one-hunk preview.
-        if (oldLines.size.toLong() * newLines.size.toLong() > MAX_DIFF_CELLS) {
+        if (oldLines.size + newLines.size > MAX_DIFF_LINES ||
+            oldLines.size.toLong() * newLines.size.toLong() > MAX_DIFF_CELLS) {
             var prefix = 0
             while (prefix < oldLines.size && prefix < newLines.size && oldLines[prefix] == newLines[prefix]) prefix++
             var suffix = 0
