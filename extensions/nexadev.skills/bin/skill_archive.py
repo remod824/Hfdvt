@@ -213,7 +213,7 @@ def history(scope, name):
 def rollback(scope, name, version_id, confirmation):
     if confirmation != "RESTORE SKILL VERSION":
         fail("Exact confirmation phrase required; Skill was not changed.")
-    if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}", version_id):
+    if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}(?:-[a-f0-9]{8})?", version_id):
         fail("Invalid version identifier.")
     folder = skill_dir(scope, name)
     validate_skill(folder, name)
