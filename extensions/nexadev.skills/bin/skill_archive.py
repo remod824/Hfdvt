@@ -159,10 +159,29 @@ def snapshot(scope, name):
     if history.is_symlink():
         fail("Refusing to follow version history symlink.")
     history.mkdir(exist_ok=True)
+    if history.is_symlink() or not history.is_dir():
+        fail("Refusing to use an unsafe version history directory.")
     dest = history / f"{version_id}.md"
-    if not dest.exists():
-        dest.write_bytes(data)
-        os.chmod(dest, 0o600)
+    # O_EXCL prevents overwriting an existing snapshot and, importantly,
+    # never follows a pre-planted symlink at the timestamp-derived path.
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        fd = os.open(dest, flags, 0o600)
+    except FileExistsError:
+        fail("Snapshot already exists; retry after the clock advances.")
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+    except Exception:
+        try:
+            dest.unlink()
+        except OSError:
+            pass
+        raise
     print(f"Snapshot created: {version_id} (Skill v{version})")
 
 
