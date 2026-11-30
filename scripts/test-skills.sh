@@ -57,9 +57,10 @@ class FixedDateTime(datetime):
     def now(cls, tz=None):
         return cls(2026, 1, 1, 1, 2, 3, tzinfo=tz)
 module.datetime = FixedDateTime
+module.secrets.token_hex = lambda size: "deadbeef"
 folder = pathlib.Path(".claude/skills/review-pr")
 data = (folder / "SKILL.md").read_bytes()
-version = "20260101T010203Z-" + hashlib.sha256(data).hexdigest()[:12]
+version = "20260101T010203Z-" + hashlib.sha256(data).hexdigest()[:12] + "-deadbeef"
 outside = pathlib.Path(sys.argv[1]).parent / "snapshot-outside"
 outside.write_text("must remain untouched", encoding="utf-8")
 target = folder / ".versions" / (version + ".md")

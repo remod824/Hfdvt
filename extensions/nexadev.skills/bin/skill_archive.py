@@ -3,6 +3,7 @@
 import hashlib
 import os
 import re
+import secrets
 import shutil
 import sys
 import tempfile
@@ -159,7 +160,7 @@ def snapshot(scope, name):
     data = source.read_bytes()
     digest = hashlib.sha256(data).hexdigest()[:12]
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    version_id = f"{stamp}-{digest}"
+    version_id = f"{stamp}-{digest}-{secrets.token_hex(4)}"
     history = folder / ".versions"
     if history.is_symlink():
         fail("Refusing to follow version history symlink.")
@@ -167,15 +168,15 @@ def snapshot(scope, name):
     if history.is_symlink() or not history.is_dir():
         fail("Refusing to use an unsafe version history directory.")
     dest = history / f"{version_id}.md"
-    # O_EXCL prevents overwriting an existing snapshot and, importantly,
-    # never follows a pre-planted symlink at the timestamp-derived path.
+    # O_EXCL prevents overwriting a snapshot and never follows a pre-planted
+    # symlink. A random suffix also allows repeated snapshots in the same second.
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
     try:
         fd = os.open(dest, flags, 0o600)
     except FileExistsError:
-        fail("Snapshot already exists; retry after the clock advances.")
+        fail("Snapshot identifier collision; retry the operation.")
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(data)
