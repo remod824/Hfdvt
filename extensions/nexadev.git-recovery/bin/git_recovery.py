@@ -103,33 +103,49 @@ def backup(root, git_dir, path):
         if bytes([0]) in data:
             fail("Binary conflict stages are not supported")
         atomic_private_write(directory, f"{label}.bin", data)
-        manifest["stages"][label] = {"mode": mode, "bytes": len(data)}
+        manifest["stages"][label] = {"mode": mode, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
     manifest_data = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     atomic_private_write(directory, "manifest.json", manifest_data)
     print(f"Backed up {len(stages)} conflict stage(s) for {path} inside .git/nexadev-conflict-backups.")
 
+def read_backup_manifest(git_dir, path):
+    key = hashlib.sha256(path.encode("utf-8")).hexdigest()
+    backup_root = git_dir / "nexadev-conflict-backups"
+    directory = backup_root / key
+    manifest_file = directory / "manifest.json"
+    if backup_root.is_symlink() or directory.is_symlink() or manifest_file.is_symlink():
+        fail("Conflict backup path contains an unexpected symlink")
+    try:
+        if not manifest_file.is_file() or manifest_file.stat().st_size > 16 * 1024:
+            fail("Conflict backup manifest is missing or exceeds the size limit")
+        manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+        if (manifest.get("version") != 1 or manifest.get("path") != path or
+                not isinstance(manifest.get("stages"), dict) or not manifest["stages"]):
+            fail("Conflict backup manifest is invalid")
+        return directory, manifest
+    except (OSError, ValueError, TypeError) as exc:
+        fail(f"Conflict backup is unavailable: {exc}")
+
+
 def load_backup(git_dir, path, version):
     if version not in VERSIONS:
         fail("Version must be base, ours or theirs")
-    key = hashlib.sha256(path.encode("utf-8")).hexdigest()
-    directory = git_dir / "nexadev-conflict-backups" / key
-    if directory.parent.is_symlink() or directory.is_symlink():
-        fail("Conflict backup path contains an unexpected symlink")
+    directory, manifest = read_backup_manifest(git_dir, path)
+    if version not in manifest["stages"]:
+        fail("Requested conflict backup version is unavailable")
+    data_file = directory / f"{version}.bin"
+    if data_file.is_symlink():
+        fail("Conflict backup contains an unexpected symlink")
     try:
-        manifest_file = directory / "manifest.json"
-        data_file = directory / f"{version}.bin"
-        if manifest_file.is_symlink() or data_file.is_symlink():
-            fail("Conflict backup contains an unexpected symlink")
-        if manifest_file.stat().st_size > 16 * 1024:
-            fail("Conflict backup manifest exceeds the size limit")
-        manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
-        if manifest.get("version") != 1 or manifest.get("path") != path or version not in manifest.get("stages", {}):
-            fail("Requested conflict backup version is unavailable")
         meta = manifest["stages"][version]
-        if meta.get("mode") not in ("100644", "100755"):
+        if not isinstance(meta, dict) or meta.get("mode") not in ("100644", "100755"):
             fail("Conflict backup has an unsupported file mode")
-        data = (directory / f"{version}.bin").read_bytes()
-        if len(data) != meta["bytes"] or len(data) > 16 * 1024 * 1024:
+        data = data_file.read_bytes()
+        if (not isinstance(meta.get("bytes"), int) or len(data) != meta["bytes"] or
+                len(data) > 16 * 1024 * 1024 or
+                not isinstance(meta.get("sha256"), str) or
+                not re.fullmatch(r"[a-f0-9]{64}", meta["sha256"]) or
+                hashlib.sha256(data).hexdigest() != meta["sha256"]):
             fail("Conflict backup failed its integrity check")
         return data, meta["mode"]
     except OSError as exc:
@@ -200,11 +216,8 @@ def main():
         if len(sys.argv) != 4 or sys.argv[3] != "STAGE RESOLVED FILE":
             fail("Type STAGE RESOLVED FILE to stage the resolved file")
         key = hashlib.sha256(path.encode("utf-8")).hexdigest()
-        manifest_path = git_dir / "nexadev-conflict-backups" / key / "manifest.json"
         try:
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            if manifest.get("path") != path or not isinstance(manifest.get("stages"), dict) or not manifest["stages"]:
-                fail("Create a conflict backup before staging the resolution")
+            _, manifest = read_backup_manifest(git_dir, path)
             first_version = next(iter(manifest["stages"]))
             load_backup(git_dir, path, first_version)
         except OSError as exc:

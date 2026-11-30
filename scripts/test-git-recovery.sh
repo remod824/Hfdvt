@@ -42,6 +42,26 @@ test ! -L "$backup_dir/base.bin"
 test -L "$backup_dir/manifest.tmp"
 test -f "$backup_dir/manifest.json"
 python3 "$PY" backup conflict.txt | grep -q 'Backed up 3 conflict stage'
+
+# Backup blob contents are protected by a SHA-256 integrity check.
+cp "$backup_dir/ours.bin" "$TMP/ours.saved"
+printf 'evil' > "$backup_dir/ours.bin"
+if python3 "$PY" restore conflict.txt ours "RESTORE CONFLICT VERSION" >/dev/null 2>&1; then
+  echo "Git recovery restored a tampered conflict backup" >&2
+  exit 1
+fi
+mv "$TMP/ours.saved" "$backup_dir/ours.bin"
+
+# Staging must not read a planted symlink as the backup manifest.
+mv "$backup_dir/manifest.json" "$backup_dir/manifest.saved"
+ln -s "$backup_dir/manifest.saved" "$backup_dir/manifest.json"
+if python3 "$PY" stage conflict.txt "STAGE RESOLVED FILE" >/dev/null 2>&1; then
+  echo "Git recovery followed a symlinked backup manifest" >&2
+  exit 1
+fi
+rm "$backup_dir/manifest.json"
+mv "$backup_dir/manifest.saved" "$backup_dir/manifest.json"
+
 python3 "$PY" inspect conflict.txt | grep -q 'ours'
 python3 "$PY" restore conflict.txt ours "RESTORE CONFLICT VERSION" | grep -q 'Restored ours'
 grep -q '^ours$' conflict.txt
