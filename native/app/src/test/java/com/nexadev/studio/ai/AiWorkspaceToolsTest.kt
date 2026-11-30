@@ -301,7 +301,7 @@ class AiWorkspaceToolsTest {
     @Test fun diffPreviewCreatesSeparateHunksForFarApartEdits() {
         val root = Files.createTempDirectory("nexadev-multihunk-diff").toFile()
         try {
-            val original = (1..30).map { "line $it" }.joinToString("\\n")
+            val original = (1..30).map { "line $it" }.joinToString("\n")
             root.resolve("file.txt").writeText(original)
             val replacement = (1..30).map {
                 when (it) {
@@ -309,7 +309,7 @@ class AiWorkspaceToolsTest {
                     29 -> "changed twenty nine"
                     else -> "line $it"
                 }
-            }.joinToString("\\n")
+            }.joinToString("\n")
             val proposal = AiWorkspaceTools(root).proposeWrite("file.txt", replacement)
             assertEquals(2, Regex("@@ -").findAll(proposal.diff).count())
             assertTrue(proposal.diff.contains("-line 2"))
