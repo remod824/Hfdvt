@@ -357,7 +357,7 @@ if "val exportFileName = stringResource(R.string.diag_export_file_name, LocalDat
         raise SystemExit("Could not locate diagnostics coroutine scope.")
     diagnostics_text = diagnostics_text.replace(
         scope_line,
-        scope_line + "\\n    val exportFileName = stringResource(R.string.diag_export_file_name, LocalDate.now())",
+        scope_line + "\n    val exportFileName = stringResource(R.string.diag_export_file_name, LocalDate.now())",
         1,
     )
 old_callback = "onExport = { exportLauncher.launch(context.getString(R.string.diag_export_file_name, LocalDate.now())) },"
