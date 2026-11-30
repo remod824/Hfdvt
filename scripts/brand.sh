@@ -351,34 +351,21 @@ diagnostics = APP / "src/main/java/dev/easyide/app/ui/screens/diagnostics/Diagno
 if not diagnostics.is_file():
     raise SystemExit(f"Missing diagnostics screen: {diagnostics}")
 diagnostics_text = diagnostics.read_text()
-old_export = '    val scope = rememberCoroutineScope()\n\n    LaunchedEffect(viewModel)'
-new_export = '    val scope = rememberCoroutineScope()\n    val exportFileName = stringResource(R.string.diag_export_file_name, LocalDate.now())\n\n    LaunchedEffect(viewModel)'
-if old_export not in diagnostics_text:
-    raise SystemExit("Could not locate diagnostics Compose resource insertion point.")
-diagnostics_text = diagnostics_text.replace(old_export, new_export, 1)
-old_callback = 'onExport = { exportLauncher.launch(context.getString(R.string.diag_export_file_name, LocalDate.now())) },'
-new_callback = 'onExport = { exportLauncher.launch(exportFileName) },'
-if old_callback not in diagnostics_text:
+scope_line = "    val scope = rememberCoroutineScope()"
+if "val exportFileName = stringResource(R.string.diag_export_file_name, LocalDate.now())" not in diagnostics_text:
+    if scope_line not in diagnostics_text:
+        raise SystemExit("Could not locate diagnostics coroutine scope.")
+    diagnostics_text = diagnostics_text.replace(
+        scope_line,
+        scope_line + "\\n    val exportFileName = stringResource(R.string.diag_export_file_name, LocalDate.now())",
+        1,
+    )
+old_callback = "onExport = { exportLauncher.launch(context.getString(R.string.diag_export_file_name, LocalDate.now())) },"
+new_callback = "onExport = { exportLauncher.launch(exportFileName) },"
+if old_callback in diagnostics_text:
+    diagnostics_text = diagnostics_text.replace(old_callback, new_callback, 1)
+elif new_callback not in diagnostics_text:
     raise SystemExit("Could not locate diagnostics export callback.")
-diagnostics_text = diagnostics_text.replace(old_callback, new_callback, 1)
-diagnostics.write_text(diagnostics_text)
-
-# Fix the pinned upstream Compose lint issue in DiagnosticsScreen: resolve the
-# export filename as a Compose string resource instead of querying LocalContext.
-diagnostics = APP / "src/main/java/dev/easyide/app/ui/screens/diagnostics/DiagnosticsScreen.kt"
-if not diagnostics.is_file():
-    raise SystemExit(f"Missing diagnostics screen: {diagnostics}")
-diagnostics_text = diagnostics.read_text()
-old_export = '    val scope = rememberCoroutineScope()\n\n    LaunchedEffect(viewModel)'
-new_export = '    val scope = rememberCoroutineScope()\n    val exportFileName = stringResource(R.string.diag_export_file_name, LocalDate.now())\n\n    LaunchedEffect(viewModel)'
-if old_export not in diagnostics_text:
-    raise SystemExit("Could not locate diagnostics Compose resource insertion point.")
-diagnostics_text = diagnostics_text.replace(old_export, new_export, 1)
-old_callback = 'onExport = { exportLauncher.launch(context.getString(R.string.diag_export_file_name, LocalDate.now())) },'
-new_callback = 'onExport = { exportLauncher.launch(exportFileName) },'
-if old_callback not in diagnostics_text:
-    raise SystemExit("Could not locate diagnostics export callback.")
-diagnostics_text = diagnostics_text.replace(old_callback, new_callback, 1)
 diagnostics.write_text(diagnostics_text)
 
 # Fix the pinned upstream Compose lint issue in its golden test fixture.
