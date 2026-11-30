@@ -73,7 +73,13 @@ else:
 assert outside.read_text(encoding="utf-8") == "must remain untouched"
 assert target.is_symlink()
 PY
+# A pre-created predictable temp-name symlink must not redirect ZIP output.
+printf 'export target remains unchanged' > "$TMP/export-outside"
+ln -s "$TMP/export-outside" "$TMP/review-pr.zip.tmp"
 sh "$SKILLS" export project review-pr "$TMP/review-pr.zip" > "$TMP/export"
+[ "$(cat "$TMP/export-outside")" = "export target remains unchanged" ]
+test -L "$TMP/review-pr.zip.tmp"
+rm "$TMP/review-pr.zip.tmp"
 test -s "$TMP/review-pr.zip"
 sh "$SKILLS" remove project review-pr "REMOVE SKILL" >/dev/null
 sh "$SKILLS" import project "$TMP/review-pr.zip" > "$TMP/import"

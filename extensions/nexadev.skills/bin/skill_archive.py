@@ -79,8 +79,13 @@ def export_skill(scope, name, archive):
     if folder.resolve() == out or folder.resolve() in out.parents:
         fail("Archive output cannot be inside the Skill folder.")
     out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_name(out.name + ".tmp")
+    # Never use a predictable temporary name: an attacker could pre-create it
+    # as a symlink and redirect the ZIP writer outside the chosen directory.
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{out.name}.", suffix=".tmp", dir=str(out.parent))
+    os.close(fd)
+    tmp = Path(tmp_name)
     try:
+        os.chmod(tmp, 0o600)
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
             for file in sorted(folder.rglob("*")):
                 if file.is_symlink():
