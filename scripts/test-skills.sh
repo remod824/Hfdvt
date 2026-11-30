@@ -43,6 +43,36 @@ sh "$SKILLS" snapshot project review-pr > "$TMP/snapshot"
 version=$(sed -n 's/^Snapshot created: \([^ ]*\).*/\1/p' "$TMP/snapshot")
 test -n "$version"
 sh "$SKILLS" history project review-pr | grep -q "$version"
+
+# Snapshot creation must not follow or overwrite a pre-existing symlink.
+python3 - "$ROOT/extensions/nexadev.skills/bin/skill_archive.py" <<'PY'
+import hashlib, importlib.util, pathlib, sys
+from datetime import datetime
+module_path = pathlib.Path(sys.argv[1])
+spec = importlib.util.spec_from_file_location("skill_archive", module_path)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+class FixedDateTime(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 1, 1, 1, 2, 3, tzinfo=tz)
+module.datetime = FixedDateTime
+folder = pathlib.Path(".claude/skills/review-pr")
+data = (folder / "SKILL.md").read_bytes()
+version = "20260101T010203Z-" + hashlib.sha256(data).hexdigest()[:12]
+outside = pathlib.Path(sys.argv[1]).parent / "snapshot-outside"
+outside.write_text("must remain untouched", encoding="utf-8")
+target = folder / ".versions" / (version + ".md")
+target.symlink_to(outside)
+try:
+    module.snapshot("project", "review-pr")
+except SystemExit:
+    pass
+else:
+    raise SystemExit("snapshot creation accepted a symlink destination")
+assert outside.read_text(encoding="utf-8") == "must remain untouched"
+assert target.is_symlink()
+PY
 sh "$SKILLS" export project review-pr "$TMP/review-pr.zip" > "$TMP/export"
 test -s "$TMP/review-pr.zip"
 sh "$SKILLS" remove project review-pr "REMOVE SKILL" >/dev/null
