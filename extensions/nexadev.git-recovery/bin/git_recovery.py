@@ -119,8 +119,9 @@ def read_backup_manifest(git_dir, path):
         if not manifest_file.is_file() or manifest_file.stat().st_size > 16 * 1024:
             fail("Conflict backup manifest is missing or exceeds the size limit")
         manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
-        if (manifest.get("version") != 1 or manifest.get("path") != path or
-                not isinstance(manifest.get("stages"), dict) or not manifest["stages"]):
+        if (not isinstance(manifest, dict) or manifest.get("version") != 1 or
+                manifest.get("path") != path or not isinstance(manifest.get("stages"), dict) or
+                not manifest["stages"]):
             fail("Conflict backup manifest is invalid")
         return directory, manifest
     except (OSError, ValueError, TypeError) as exc:
