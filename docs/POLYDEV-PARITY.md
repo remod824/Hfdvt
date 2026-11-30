@@ -63,7 +63,8 @@ automated tests, and device-level verification exist.
 - [x] Bounded conversation/tool payloads, network timeouts and streamed response text
 - [x] Active AI HTTP request cancellation disconnects all tracked calls; disposing the chat panel cancels active requests (automated cancellation regression test; device verification remains open).
 - [x] Provider-reported prompt/completion token usage is displayed when available.
-- [ ] Cost estimates and on-device verification.
+- [x] Optional USD cost estimates from provider-reported token counts and user-entered per-million input/output rates, with validation tests.
+- [ ] On-device verification of token usage and cost estimates across providers.
 - [x] Bounded per-project AI conversation history persists privately without API credentials; explicit restore/clear controls and isolation/size/role tests.
 - [x] Regression tests for path traversal/symlink escape, API credentials in provider errors/history, and failed approvals preserving proposals for safe retry.
 

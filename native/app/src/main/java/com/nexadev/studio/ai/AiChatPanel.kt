@@ -77,6 +77,8 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
     var pendingDeleteProvider by remember { mutableStateOf<String?>(null) }
     var testOutput by remember { mutableStateOf("") }
     var testExit by remember { mutableStateOf<Int?>(null) }
+    var inputPricePerMillion by remember { mutableStateOf("") }
+    var outputPricePerMillion by remember { mutableStateOf("") }
 
     fun handle(result: AiCodingAgent.TurnResult) {
         when (result) {
@@ -85,7 +87,15 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                 streamingText = ""
                 proposals = emptyList()
                 if (result.promptTokens != null || result.completionTokens != null) {
-                    status = "Токены: вход ${result.promptTokens ?: "—"}, выход ${result.completionTokens ?: "—"}"
+                    val estimate = AiUsageCost.estimateUsd(
+                        result.promptTokens, result.completionTokens,
+                        AiUsageCost.parsePricePerMillion(inputPricePerMillion),
+                        AiUsageCost.parsePricePerMillion(outputPricePerMillion),
+                    )
+                    status = buildString {
+                        append("Токены: вход ${result.promptTokens ?: "—"}, выход ${result.completionTokens ?: "—"}")
+                        if (estimate != null) append(" · оценка: $").append(String.format(java.util.Locale.US, "%.6f", estimate))
+                    }
                 }
             }
             is AiCodingAgent.TurnResult.ApprovalRequired -> {
@@ -193,6 +203,11 @@ fun AiChatPanel(vault: AiProviderVault, projectRoot: File, environmentId: String
                 }
             }
             KitField(model, { model = it }, label = "Модель")
+            BasicText("Оценка стоимости API (необязательно)", style = Kit.text.label.copy(color = Kit.colors.textMuted))
+            KitField(inputPricePerMillion, { inputPricePerMillion = it }, label = "Вход: USD за 1 млн токенов")
+            KitField(outputPricePerMillion, { outputPricePerMillion = it }, label = "Выход: USD за 1 млн токенов")
+            BasicText("Укажите тарифы из прайса провайдера. Это расчёт по токенам, сообщённым моделью, а не списание.",
+                style = Kit.text.caption.copy(color = Kit.colors.textMuted))
             BasicText("Чат", style = Kit.text.title.copy(color = Kit.colors.plainText))
             KitGroup {
                 Column(
