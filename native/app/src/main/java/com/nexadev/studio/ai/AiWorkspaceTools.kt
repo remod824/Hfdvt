@@ -487,13 +487,13 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null, indexSt
             val newStart = oldStart
             val oldEnd = (oldLines.size - suffix + context).coerceAtMost(oldLines.size)
             val newEnd = (newLines.size - suffix + context).coerceAtMost(newLines.size)
-            val output = StringBuilder("--- before\\n+++ proposed\\n")
+            val output = StringBuilder("--- before\n+++ proposed\n")
             output.append("@@ -").append(oldStart + 1).append(",").append(oldEnd - oldStart)
-                .append(" +").append(newStart + 1).append(",").append(newEnd - newStart).append(" @@\\n")
-            for (i in oldStart until prefix) output.append(" ").append(oldLines[i]).append('\\n')
-            for (i in prefix until oldLines.size - suffix) output.append("-").append(oldLines[i]).append('\\n')
-            for (i in prefix until newLines.size - suffix) output.append("+").append(newLines[i]).append('\\n')
-            for (i in newLines.size - suffix until newEnd) output.append(" ").append(newLines[i]).append('\\n')
+                .append(" +").append(newStart + 1).append(",").append(newEnd - newStart).append(" @@\n")
+            for (i in oldStart until prefix) output.append(" ").append(oldLines[i]).append('\n')
+            for (i in prefix until oldLines.size - suffix) output.append("-").append(oldLines[i]).append('\n')
+            for (i in prefix until newLines.size - suffix) output.append("+").append(newLines[i]).append('\n')
+            for (i in newLines.size - suffix until newEnd) output.append(" ").append(newLines[i]).append('\n')
             return output.toString().take(MAX_DIFF_CHARS)
         }
 
@@ -520,7 +520,7 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null, indexSt
             }
         }
         val changed = diff.indices.filter { diff[it].marker != ' ' }
-        if (changed.isEmpty()) return "--- before\\n+++ proposed\\n"
+        if (changed.isEmpty()) return "--- before\n+++ proposed\n"
         val ranges = mutableListOf<IntRange>()
         var start = (changed.first() - context).coerceAtLeast(0)
         var end = (changed.first() + context + 1).coerceAtMost(diff.size)
@@ -532,7 +532,7 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null, indexSt
         }
         ranges += start until end
 
-        val output = StringBuilder("--- before\\n+++ proposed\\n")
+        val output = StringBuilder("--- before\n+++ proposed\n")
         for (range in ranges) {
             val oldStart = 1 + diff.take(range.first).count { it.marker != '+' }
             val newStart = 1 + diff.take(range.first).count { it.marker != '-' }
@@ -540,8 +540,8 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null, indexSt
             val oldCount = hunk.count { it.marker != '+' }
             val newCount = hunk.count { it.marker != '-' }
             output.append("@@ -").append(oldStart).append(",").append(oldCount)
-                .append(" +").append(newStart).append(",").append(newCount).append(" @@\\n")
-            hunk.forEach { output.append(it.marker).append(it.text).append('\\n') }
+                .append(" +").append(newStart).append(",").append(newCount).append(" @@\n")
+            hunk.forEach { output.append(it.marker).append(it.text).append('\n') }
         }
         return output.toString().take(MAX_DIFF_CHARS)
     }
