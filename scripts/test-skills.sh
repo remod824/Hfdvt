@@ -72,6 +72,7 @@ else:
     raise SystemExit("snapshot creation accepted a symlink destination")
 assert outside.read_text(encoding="utf-8") == "must remain untouched"
 assert target.is_symlink()
+target.unlink()
 PY
 # A pre-created predictable temp-name symlink must not redirect ZIP output.
 printf 'export target remains unchanged' > "$TMP/export-outside"
