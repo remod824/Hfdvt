@@ -44,6 +44,23 @@ def safe_path(root, raw):
         fail("Symlink conflict targets are not supported")
     return candidate.as_posix(), target
 
+def atomic_private_write(directory, name, data):
+    """Replace a private backup file without following a planted path."""
+    fd, temp_name = tempfile.mkstemp(prefix=f".{name}.", dir=str(directory))
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temp_name, 0o600)
+        os.replace(temp_name, directory / name)
+    finally:
+        try:
+            os.unlink(temp_name)
+        except FileNotFoundError:
+            pass
+
+
 def conflict_stages(root, path):
     raw = git(root, "ls-files", "-u", "-z", "--", path).stdout
     stages = {}
@@ -85,15 +102,10 @@ def backup(root, git_dir, path):
             fail("Conflict stage exceeds the 16 MiB backup limit")
         if bytes([0]) in data:
             fail("Binary conflict stages are not supported")
-        target = directory / f"{label}.bin"
-        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(data)
+        atomic_private_write(directory, f"{label}.bin", data)
         manifest["stages"][label] = {"mode": mode, "bytes": len(data)}
-    temp = directory / "manifest.tmp"
-    temp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.chmod(temp, 0o600)
-    os.replace(temp, directory / "manifest.json")
+    manifest_data = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    atomic_private_write(directory, "manifest.json", manifest_data)
     print(f"Backed up {len(stages)} conflict stage(s) for {path} inside .git/nexadev-conflict-backups.")
 
 def load_backup(git_dir, path, version):
