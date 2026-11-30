@@ -475,26 +475,74 @@ class AiWorkspaceTools(workspace: File, checkpointStorage: File? = null, indexSt
     private fun createDiff(before: String, after: String): String {
         val oldLines = before.lines()
         val newLines = after.lines()
-        var prefix = 0
-        while (prefix < oldLines.size && prefix < newLines.size && oldLines[prefix] == newLines[prefix]) prefix++
-        var suffix = 0
-        while (suffix < oldLines.size - prefix && suffix < newLines.size - prefix &&
-            oldLines[oldLines.lastIndex - suffix] == newLines[newLines.lastIndex - suffix]) suffix++
-
         val context = 3
-        val oldStart = (prefix - context).coerceAtLeast(0)
-        val newStart = oldStart
-        val oldChangedEnd = oldLines.size - suffix
-        val newChangedEnd = newLines.size - suffix
-        val oldEnd = (oldChangedEnd + context).coerceAtMost(oldLines.size)
-        val newEnd = (newChangedEnd + context).coerceAtMost(newLines.size)
-        val output = StringBuilder("--- before\n+++ proposed\n")
-        output.append("@@ -").append(oldStart + 1).append(",").append(oldEnd - oldStart)
-            .append(" +").append(newStart + 1).append(",").append(newEnd - newStart).append(" @@\n")
-        for (i in oldStart until prefix) output.append(" ").append(oldLines[i]).append('\n')
-        for (i in prefix until oldChangedEnd) output.append("-").append(oldLines[i]).append('\n')
-        for (i in prefix until newChangedEnd) output.append("+").append(newLines[i]).append('\n')
-        for (i in newChangedEnd until newEnd) output.append(" ").append(newLines[i]).append('\n')
+        // Bound quadratic LCS memory. Very large edits retain a compact one-hunk preview.
+        if (oldLines.size.toLong() * newLines.size.toLong() > MAX_DIFF_CELLS) {
+            var prefix = 0
+            while (prefix < oldLines.size && prefix < newLines.size && oldLines[prefix] == newLines[prefix]) prefix++
+            var suffix = 0
+            while (suffix < oldLines.size - prefix && suffix < newLines.size - prefix &&
+                oldLines[oldLines.lastIndex - suffix] == newLines[newLines.lastIndex - suffix]) suffix++
+            val oldStart = (prefix - context).coerceAtLeast(0)
+            val newStart = oldStart
+            val oldEnd = (oldLines.size - suffix + context).coerceAtMost(oldLines.size)
+            val newEnd = (newLines.size - suffix + context).coerceAtMost(newLines.size)
+            val output = StringBuilder("--- before\\n+++ proposed\\n")
+            output.append("@@ -").append(oldStart + 1).append(",").append(oldEnd - oldStart)
+                .append(" +").append(newStart + 1).append(",").append(newEnd - newStart).append(" @@\\n")
+            for (i in oldStart until prefix) output.append(" ").append(oldLines[i]).append('\\n')
+            for (i in prefix until oldLines.size - suffix) output.append("-").append(oldLines[i]).append('\\n')
+            for (i in prefix until newLines.size - suffix) output.append("+").append(newLines[i]).append('\\n')
+            for (i in newLines.size - suffix until newEnd) output.append(" ").append(newLines[i]).append('\\n')
+            return output.toString().take(MAX_DIFF_CHARS)
+        }
+
+        data class Line(val marker: Char, val text: String)
+        val lcs = Array(oldLines.size + 1) { IntArray(newLines.size + 1) }
+        for (i in oldLines.indices.reversed()) {
+            for (j in newLines.indices.reversed()) {
+                lcs[i][j] = if (oldLines[i] == newLines[j]) 1 + lcs[i + 1][j + 1]
+                    else maxOf(lcs[i + 1][j], lcs[i][j + 1])
+            }
+        }
+        val diff = ArrayList<Line>(oldLines.size + newLines.size)
+        var i = 0
+        var j = 0
+        while (i < oldLines.size || j < newLines.size) {
+            when {
+                i < oldLines.size && j < newLines.size && oldLines[i] == newLines[j] -> {
+                    diff += Line(' ', oldLines[i]); i++; j++
+                }
+                j < newLines.size && (i == oldLines.size || lcs[i][j + 1] >= lcs[i + 1][j]) -> {
+                    diff += Line('+', newLines[j]); j++
+                }
+                else -> { diff += Line('-', oldLines[i]); i++ }
+            }
+        }
+        val changed = diff.indices.filter { diff[it].marker != ' ' }
+        if (changed.isEmpty()) return "--- before\\n+++ proposed\\n"
+        val ranges = mutableListOf<IntRange>()
+        var start = (changed.first() - context).coerceAtLeast(0)
+        var end = (changed.first() + context + 1).coerceAtMost(diff.size)
+        for (index in changed.drop(1)) {
+            val nextStart = (index - context).coerceAtLeast(0)
+            val nextEnd = (index + context + 1).coerceAtMost(diff.size)
+            if (nextStart <= end) end = maxOf(end, nextEnd)
+            else { ranges += start until end; start = nextStart; end = nextEnd }
+        }
+        ranges += start until end
+
+        val output = StringBuilder("--- before\\n+++ proposed\\n")
+        for (range in ranges) {
+            val oldStart = 1 + diff.take(range.first).count { it.marker != '+' }
+            val newStart = 1 + diff.take(range.first).count { it.marker != '-' }
+            val hunk = diff.subList(range.first, range.last + 1)
+            val oldCount = hunk.count { it.marker != '+' }
+            val newCount = hunk.count { it.marker != '-' }
+            output.append("@@ -").append(oldStart).append(",").append(oldCount)
+                .append(" +").append(newStart).append(",").append(newCount).append(" @@\\n")
+            hunk.forEach { output.append(it.marker).append(it.text).append('\\n') }
+        }
         return output.toString().take(MAX_DIFF_CHARS)
     }
 
